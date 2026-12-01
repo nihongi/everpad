@@ -11,7 +11,8 @@ const keymap = require('../keymap');
 const I18N = require('../renderer/i18n');
 
 const root = path.join(__dirname, '..');
-const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+// 改行は LF にそろえて読む(Windows の clone では CRLF になるので、\n を探す正規表現が合わなくなる)
+const read = f => fs.readFileSync(path.join(root, f), 'utf8').split(String.fromCharCode(13, 10)).join(String.fromCharCode(10));
 const A = '20261201-090000-aaaa', Bn = '20261201-090001-bbbb', C = '20261201-090002-cccc', D = '20261201-090003-dddd';
 // 決まった ID を順に出す(テストで ID を知るため)
 const ids = (...list) => () => list.shift();
