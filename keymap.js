@@ -10,6 +10,8 @@ const COMMANDS = [
   { id: 'new', group: 'mFile', label: 'mNewNote', def: 'CmdOrCtrl+N' },
   { id: 'search', group: 'mFile', label: 'mSearchAll', def: 'CmdOrCtrl+F' },
   { id: 'back', group: 'mFile', label: 'mBack', def: 'Alt+Left', mac: 'CmdOrCtrl+[' },
+  // ブックマーク: Chrome と同じ Ctrl+D(追加)と Ctrl+Shift+O(ブックマークを出す)
+  { id: 'bookmark', group: 'mFile', label: 'mBmAdd', def: 'CmdOrCtrl+D' },
   { id: 'import', group: 'mFile', label: 'mImport', def: 'CmdOrCtrl+O' },
   { id: 'export', group: 'mFile>mExportMenu', label: 'mExportText', def: 'CmdOrCtrl+Shift+E' },
   { id: 'pdf', group: 'mFile>mExportMenu', label: 'mExportPdf', def: 'CmdOrCtrl+Shift+P' },
@@ -67,6 +69,7 @@ const COMMANDS = [
   // スライドショー: PowerPoint と同じ F5(Mac は PowerPoint の ⌘⇧Return)
   { id: 'show', group: 'mView', label: 'mShow', def: 'F5', mac: 'CmdOrCtrl+Shift+Enter' },
   { id: 'side', group: 'mView', label: 'mSide', def: 'CmdOrCtrl+B' },
+  { id: 'bookmarks', group: 'mView', label: 'mBookmarks', def: 'CmdOrCtrl+Shift+O' },
   { id: 'lines', group: 'mView', label: 'mLines', def: 'CmdOrCtrl+L' },
   { id: 'zoomIn', group: 'mView', label: 'mZoomIn', def: 'CmdOrCtrl+Plus', role: 'zoomIn' },
   { id: 'zoomOut', group: 'mView', label: 'mZoomOut', def: 'CmdOrCtrl+-', role: 'zoomOut' },

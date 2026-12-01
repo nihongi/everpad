@@ -13,6 +13,7 @@
  *   <id>.files/ 貼り付けた画像・添付ファイル。<ハッシュ16桁><拡張子> という名前で、同じ内容は1つだけ保存する。
  *               本文から消しても履歴に残っているので、ふだんは削除しない。ごみ箱に入れるのは、メモごと削除するとき、
  *               編集画面で添付を「ごみ箱に入れる」を選んだとき、古い履歴を削除して、残る版のどこにも出てこなくなったときだけ。
+ * このほか保存先には、一覧の索引(.everpad-index.json)と、ブックマーク(.everpad-bookmarks.json。形は renderer/bmtree.js)を置く。
  */
 const fs = require('fs');
 const crypto = require('crypto');
@@ -22,6 +23,8 @@ function storeError(code, message) { const e = new Error(message); e.code = code
 const path = require('path');
 
 const INDEX_NAME = '.everpad-index.json';
+const BOOKMARKS_NAME = '.everpad-bookmarks.json';   // ブックマーク(renderer/bmtree.js の形)
+const MAX_BOOKMARKS_FILE = 8 * 1024 * 1024;
 const INDEX_VERSION = 6;   // 2: 題名が無いメモの title を '' にした 3: base(削除した版の数)を加え、n を版数(base + 編集の個数)にした 4: ro(読み取り専用)を加えた 5: tags(フロントマターのタグ)を加え、題名をフロントマターの後ろから取るようにした 6: フロントマターの title を題名にした
 const ID_RE = /^[A-Za-z0-9_-]{6,64}$/;
 const MAX_ATTACH = 50 * 1024 * 1024;
@@ -460,9 +463,38 @@ class Store {
     return wireText(n.ops);
   }
 
+  /* ---- ブックマーク(.everpad-bookmarks.json) ----
+     保存先ごとに1つ。書くのは編集している EverPad だけ(読み取り専用で開いているときは書かない)。
+     { data, mtime } を返す。data は読んだ JSON(無ければ null、読めなければ null で bad: true)、mtime は読み直しの目安 */
+  bookmarksPath() { return path.join(this.dir, BOOKMARKS_NAME); }
+  readBookmarks() {
+    const f = this.bookmarksPath();
+    let st;
+    try { st = fs.statSync(f); } catch (e) { return { data: null, mtime: 0 }; }
+    try {
+      if (!st.isFile() || st.size > MAX_BOOKMARKS_FILE) throw new Error('bad');
+      return { data: JSON.parse(fs.readFileSync(f, 'utf8')), mtime: st.mtimeMs };
+    } catch (e) { return { data: null, mtime: st.mtimeMs, bad: true }; }
+  }
+  /* 書き直す(一時ファイルに書いてから置き換える)。今のファイルが読めないときは、消さずに .corrupt-日時 の名前で残してから書く。
+     書いたあとの mtime を返す */
+  writeBookmarks(data) {
+    this._writable();
+    const f = this.bookmarksPath();
+    if (this.readBookmarks().bad) {
+      const d = new Date(), pad = n => String(n).padStart(2, '0');
+      const stamp = '' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+      try { fs.renameSync(f, path.join(this.dir, '.everpad-bookmarks.corrupt-' + stamp + '.json')); } catch (e) { /* 残せなくても書く */ }
+    }
+    const tmp = f + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(data, null, 1));
+    fs.renameSync(tmp, f);
+    return fs.statSync(f).mtimeMs;
+  }
+
   /* ファイルを消した後に呼ぶ */
   forget(id) { this._unindex(id); this._known.delete(id); if (validId(id)) this.touched.set(id, null); }
   _unindex(id) { const idx = this._index(); if (idx[id]) { delete idx[id]; this._dirty(); } }
 }
 
-module.exports = { Store, validId, validFileId, attachmentId, MAX_ATTACH, validOp, parseLog, applyWire, wireText, pruneOps, attachHashes };
+module.exports = { Store, BOOKMARKS_NAME, validId, validFileId, attachmentId, MAX_ATTACH, validOp, parseLog, applyWire, wireText, pruneOps, attachHashes };

@@ -187,7 +187,7 @@ test('fromDom: DOM の節を木にする(大きすぎるときは null)', () => 
 
 test('画面: 貼り付け・テキストとして貼り付け・設定・メニューへのつなぎ込み', () => {
   const app = read('renderer/app.js'), main = read('main.js'), html = read('renderer/index.html'), pre = read('preload.js');
-  assert.match(html, /<script src="htmlmd\.js"><\/script>\n<script src="app\.js"><\/script>/);
+  assert.match(html, /<script src="htmlmd\.js"><\/script>\n<script src="bmtree\.js"><\/script>\n<script src="app\.js"><\/script>/);
   // 「テキスト」表示: コードブロックの中では文字のまま。整形があれば Markdown、無ければ今までどおり(ファイルだけなら添付)
   assert.match(app, /const r = !inFenceAt\(ed\.value, ed\.selectionStart\) && pastedMarkdown\(cd, false\);\n\s+if \(r\) \{ e\.preventDefault\(\); pasteIntoEditor\(r\); return; \}/);
   // プレビューの編集欄: 表のセルは1行

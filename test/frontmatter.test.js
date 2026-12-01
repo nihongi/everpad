@@ -257,7 +257,7 @@ test('タグの札: プレビューで押すと検索欄を tag:名前 にし、
   const src = app.match(/function searchTag\(name, add\) \{[\s\S]*?\n {2}\}/)[0];
   const q = { value: '' };
   let ran = 0;
-  const searchTag = new Function('$', 'parseQuery', 'tagKey', 'tagToken', 'showSide', 'qTimer', 'runSearch', src + '; return searchTag;')(() => q, core.parseQuery, core.tagKey, core.tagToken, () => {}, null, () => { ran++; });
+  const searchTag = new Function('$', 'parseQuery', 'tagKey', 'tagToken', 'showSide', 'setSideTab', 'qTimer', 'runSearch', src + '; return searchTag;')(() => q, core.parseQuery, core.tagKey, core.tagToken, () => {}, () => {}, null, () => { ran++; });
   // 後ろに空白を付ける(打っている途中の名前ではなく、名前が同じタグで探す)
   const run = (start, name, add) => { q.value = start; searchTag(name, add); return q.value; };
   assert.strictEqual(run('', 'YAML', false), 'tag:YAML ');

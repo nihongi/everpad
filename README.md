@@ -20,6 +20,7 @@ EverPad is a note-taking app for Windows. You write in plain text or Markdown, w
 - **Search across all notes**: search either the latest version of each note or the entire history, including text that has since been deleted.
 - **Find and replace**: with case sensitivity, whole-word and regular-expression options.
 - **Tags**: write tags in front matter at the top of a note (Edit → Insert Front Matter (Tags)), and find the notes with a tag by searching for `tag:name`.
+- **Bookmarks**: keep the notes you use often in the Bookmarks tab of the side panel, sorted into folders. Click ☆ next to the title (`Ctrl+D`) to add the open note, and drag to reorder.
 - **Images and attachments**: paste screenshots or drop files into a note.
 - **Links from the web browser**: drag the icon to the left of the address in Chrome or Edge (or a link on a page) onto a note to insert `[page title](URL)`.
 - **Print and export**: print a note, or save it as a PDF or as one web page file (HTML or MHTML) with the images included, with the same formatting as the preview. A note can also be saved as AsciiDoc, as a Word document (`.docx`) or as LaTeX (`.tex`), keeping its headings, lists, tables, images and formulas.
@@ -67,10 +68,10 @@ The installer can be shown in English or Japanese, and offers a check box (off b
 
 #### Portable version
 
-The portable executable (`EverPad 0.53.3.exe`) keeps everything in an `EverPad Data` folder next to itself, so you can carry it on a USB drive:
+The portable executable (`EverPad 0.54.0.exe`) keeps everything in an `EverPad Data` folder next to itself, so you can carry it on a USB drive:
 
 ```
-EverPad 0.53.3.exe
+EverPad 0.54.0.exe
 EverPad Data\
   settings\   settings, recently viewed notes, caches
   notes\      the data folder (default)
@@ -89,6 +90,8 @@ EverPad Data\
 | New note | `Ctrl+N` |
 | Search all notes | `Ctrl+F` |
 | Back to the previously viewed note | `Alt+←` |
+| Bookmark the open note (if it is bookmarked: move it to another folder or remove it) | `Ctrl+D` (or ☆ next to the title) |
+| Show the bookmarks | `Ctrl+Shift+O` |
 | Import (EverPad archives and text files) | `Ctrl+O` |
 | Export as a text file | `Ctrl+Shift+E` |
 | Print | `Ctrl+P` |
@@ -106,7 +109,7 @@ EverPad Data\
 | Indent / outdent (the current line or the selected lines) | `Tab` / `Shift+Tab` (see "Indentation and lists") |
 | New line in the same list item, without a new bullet | `Shift+Enter` |
 | Find next / previous | `Enter` / `Shift+Enter` (also `F3` / `Shift+F3` while the bar is open) |
-| Show / hide the left pane (note list and search) | `Ctrl+B` (or the menu button at the top left) |
+| Show / hide the side panel (the note list and the bookmarks) | `Ctrl+B` (or the menu button at the top left) |
 | Show / hide line numbers | `Ctrl+L` (or the Line numbers button at the bottom right) |
 | Settings | `Ctrl+,` |
 | Previous / next version in the history | `←` / `→` |
@@ -188,6 +191,18 @@ On macOS, Ctrl becomes ⌘, and some keys are different (see "macOS and Linux (u
 - Click a link in the preview or the history's Markdown view, or `Ctrl`+click it in the Text view, to open that note. Hover over it to see the target's current title. Links point to the note, not to a position in it, and are not broken when the target's title or text changes. If the target is deleted, the link is shown struck through in gray, and clicking it shows a message.
 - To find notes that link to a note, search all notes for `note:` followed by its ID (shown in Properties). In printouts, PDFs and exported text, links stay as written. In HTML, MHTML, AsciiDoc, Word and LaTeX files, links to other notes become plain text.
 
+**Bookmarks**
+
+- The side panel on the left has two tabs: Notes (the note list and search) and Bookmarks. EverPad remembers which one you used last.
+- To bookmark the open note, click ☆ next to its title (it turns into ★), press `Ctrl+D` (File → Bookmark This Note), or click "☆ Add this note" in the Bookmarks tab. You can also right-click a note in the note list and choose Add to Bookmarks. A note goes into the folder you used last (or into the folder selected in the Bookmarks tab when you use "☆ Add this note"). Each note can be bookmarked once.
+- Clicking ★ (or `Ctrl+D`) on a bookmarked note shows a menu to move its bookmark to another folder or to remove it.
+- Click a bookmark to open the note. Bookmarks always show the note's current title. Bookmarks of deleted notes stay as "(deleted note)" in gray; if you restore the note from the Recycle Bin, the bookmark works again. Remove such a bookmark with right-click → Remove from Bookmarks.
+- New folder makes a folder (inside the selected folder, or after the selected bookmark) and lets you type its name. Rename a folder with right-click → Rename (or `F2`). Folders can contain folders.
+- Drag a bookmark or a folder to reorder it: drop it on the upper or lower part of a row to put it before or after that row, or on the middle of a folder to put it into that folder. Drop it on the empty space at the bottom to put it at the end. Holding it over a closed folder for a moment opens the folder.
+- Keys in the Bookmarks tab: `↑` / `↓` to move, `→` / `←` to open and close a folder, `Enter` to open a note, `F2` to rename a folder and `Delete` to remove a bookmark or a folder. `Ctrl+Shift+O` (View → Show Bookmarks) shows the Bookmarks tab and moves to it.
+- Deleting a folder also deletes the bookmarks and folders in it (EverPad asks first if it is not empty). Deleting bookmarks never deletes notes. There is no undo for bookmarks.
+- Bookmarks are saved for each data folder in `.everpad-bookmarks.json` in the data folder, so they are shared with other computers that use the same folder. When the data folder is open read-only, you can open bookmarked notes but not change the bookmarks. Which folders are open is remembered on each computer.
+
 **Math**
 
 - Write LaTeX between `$` for math inside text (`$E = mc^2$`), or between lines containing only `$$` for a formula on its own line. `\( … \)`, `\[ … \]` and ```` ```math ```` code blocks also work. Chemical formulas can be written with `\ce{…}` (mhchem), for example `$\ce{H2O}$`.
@@ -223,7 +238,7 @@ On macOS, Ctrl becomes ⌘, and some keys are different (see "macOS and Linux (u
 
 **Bold, italic, strikethrough and code**
 
-- Select text in the Text view (or in a part being edited in the preview) and right-click to choose Bold, Italic, Strikethrough or Code (also in Edit → Format). The text is surrounded by `**`, `*`, `~~` or `` ` ``. Ctrl+B shows and hides the left pane, so Bold is `Ctrl+Shift+B`.
+- Select text in the Text view (or in a part being edited in the preview) and right-click to choose Bold, Italic, Strikethrough or Code (also in Edit → Format). The text is surrounded by `**`, `*`, `~~` or `` ` ``. Ctrl+B shows and hides the side panel, so Bold is `Ctrl+Shift+B`.
 - When the selection spans several lines, each line is decorated separately (only the selected part of the first and last lines). List marks, check boxes, `>`, `#`, indentation and spaces at either end stay outside the marks, so `- apple` becomes `- **apple**`. Empty lines, code blocks, horizontal rules and the `|---|` line of a table are skipped, and each cell of a table row is decorated separately.
 - If everything selected already has that decoration, it is removed instead, whether you selected the text with or without the marks. Bold and italic can be combined (`***text***`). If only part of the selection is bold, the inner `**` are removed first and the whole selection is made bold.
 - The text stays selected afterward, so you can add another decoration right away. With nothing selected, a pair of marks is inserted with the cursor between them. The change is a single edit that can be undone with `Ctrl+Z`.
@@ -436,6 +451,8 @@ Each note consists of the following files and folder.
 
 The data folder also contains `.everpad-index.json`, an index for the note list (title, tags, number of versions and last update time) that makes startup faster. It is rebuilt automatically if it is deleted or damaged.
 
+The bookmarks (see "Bookmarks") are kept in `.everpad-bookmarks.json` in the data folder (only when there are bookmarks). It is plain JSON. If it cannot be read, EverPad starts with no bookmarks and keeps the unreadable file as `.everpad-bookmarks.corrupt-<date-time>.json` the next time you change a bookmark.
+
 - To back up, just copy the data folder.
 - If a `.jsonl` file is damaged partway through, the readable part is used and the original file is kept under the name `.corrupt-…`.
 - Deleting a note moves its files and its attachment folder to the Recycle Bin. On drives without a Recycle Bin (USB drives, network folders), they are moved to a `.trash` folder inside the data folder instead, because Windows would otherwise delete them permanently. Overwriting a note by importing an archive works the same way. Empty `.trash` yourself when you no longer need it. On macOS and Linux, files go to the system Trash, and to `.trash` only if that fails.
@@ -535,15 +552,15 @@ To run the automated tests, run `npm test`. The tests do not need Electron; they
 npm run dist
 ```
 
-This creates an installer (`EverPad Setup 0.53.3.exe`) and a portable executable that needs no installation in the `dist` folder. The executables are not code-signed, so Windows may show "Windows protected your PC" the first time you run one. Choose "More info" and then "Run anyway". The installer and the portable executable can also be built with GitHub Actions (see "Building with GitHub Actions" below).
+This creates an installer (`EverPad Setup 0.54.0.exe`) and a portable executable that needs no installation in the `dist` folder. The executables are not code-signed, so Windows may show "Windows protected your PC" the first time you run one. Choose "More info" and then "Run anyway". The installer and the portable executable can also be built with GitHub Actions (see "Building with GitHub Actions" below).
 
 #### Building the Microsoft Store package
 
-On Windows, `npm run dist:store` creates `EverPad-0.53.3-store.appx` in the `dist` folder, the package that is submitted to the Microsoft Store (the package name and publisher in `package.json` under `build.appx` are those of the Microsoft Store account). It is not signed: the Microsoft Store signs it, so it cannot be installed by double-clicking.
+On Windows, `npm run dist:store` creates `EverPad-0.54.0-store.appx` in the `dist` folder, the package that is submitted to the Microsoft Store (the package name and publisher in `package.json` under `build.appx` are those of the Microsoft Store account). It is not signed: the Microsoft Store signs it, so it cannot be installed by double-clicking.
 
 #### Building with GitHub Actions
 
-The repository can build the Windows, macOS and Linux versions without a Mac or Linux computer. On GitHub, open the Actions tab, choose "Build (Windows / macOS / Linux)" and press "Run workflow" (it also runs when a tag starting with `v`, such as `v0.53.3`, is pushed). When it finishes, download `everpad-windows` (the installer, the portable executable and the Microsoft Store package), `everpad-macos` (the `.dmg` files) and `everpad-linux` (the AppImage) from Artifacts at the bottom of the run's page. You need to be signed in to GitHub, and the files are kept for 30 days. They are not published as a release. Each build is started once to check that it does not crash, and a screenshot is saved in `smoke-windows` / `smoke-macos` / `smoke-linux` (for Windows, the installer is also installed, updated the same way as updating from within the app (checking that EverPad starts again from the same place) and uninstalled silently, checking that settings and notes are kept, and the Microsoft Store package is installed, started and checked with the Windows App Certification Kit); this is not a substitute for testing on a real computer. Files downloaded this way come in a ZIP file: on macOS, see the note below about opening a downloaded copy, and on Linux, allow the AppImage to run again after extracting it.
+The repository can build the Windows, macOS and Linux versions without a Mac or Linux computer. On GitHub, open the Actions tab, choose "Build (Windows / macOS / Linux)" and press "Run workflow" (it also runs when a tag starting with `v`, such as `v0.54.0`, is pushed). When it finishes, download `everpad-windows` (the installer, the portable executable and the Microsoft Store package), `everpad-macos` (the `.dmg` files) and `everpad-linux` (the AppImage) from Artifacts at the bottom of the run's page. You need to be signed in to GitHub, and the files are kept for 30 days. They are not published as a release. Each build is started once to check that it does not crash, and a screenshot is saved in `smoke-windows` / `smoke-macos` / `smoke-linux` (for Windows, the installer is also installed, updated the same way as updating from within the app (checking that EverPad starts again from the same place) and uninstalled silently, checking that settings and notes are kept, and the Microsoft Store package is installed, started and checked with the Windows App Certification Kit); this is not a substitute for testing on a real computer. Files downloaded this way come in a ZIP file: on macOS, see the note below about opening a downloaded copy, and on Linux, allow the AppImage to run again after extracting it.
 
 #### macOS and Linux (untested)
 
@@ -552,7 +569,7 @@ EverPad is developed and tested on Windows. Because it is built with Electron, i
 **Building**: build on the OS you want to use it on (macOS and Linux versions cannot be built on Windows). Install Node.js, then in the folder that contains `package.json` run `npm install`, and then `npm start` to try it, or `npm run dist` to create the following in the `dist` folder:
 
 - macOS: `.dmg` disk images for Apple silicon (arm64) and Intel Macs (x64)
-- Linux: `EverPad-0.53.3.AppImage` (x64)
+- Linux: `EverPad-0.54.0.AppImage` (x64)
 
 **macOS**
 
@@ -568,7 +585,7 @@ EverPad is developed and tested on Windows. Because it is built with Electron, i
 **Linux (AppImage)**
 
 - The AppImage works like the Windows portable version: it keeps settings and notes in an `EverPad Data` folder next to the AppImage file. If that folder cannot be written to, settings are saved in `~/.config/EverPad Portable` and notes in `~/Documents/EverPad Portable`.
-- After downloading, allow the file to run (`chmod +x EverPad-0.53.3.AppImage`, or the file's properties).
+- After downloading, allow the file to run (`chmod +x EverPad-0.54.0.AppImage`, or the file's properties).
 - Some distributions need FUSE 2 to run AppImages (the `libfuse2` package, `libfuse2t64` on Ubuntu 24.04).
 - On Ubuntu 24.04 and later, Electron AppImages may fail to start because of a security restriction (AppArmor and unprivileged user namespaces). Starting it with `--no-sandbox` works around this, but turns off Chromium's sandbox, a security protection; if you can, allow it with an AppArmor profile instead.
 - Because nothing is installed, there is no entry in the app list, and double-clicking an `.everpad` file does not open EverPad. Use File → Import… or drag the file into the window.
@@ -598,7 +615,7 @@ pasteclip.js     Checking the temporary image files that Word and Excel copy, be
 archive.js       EverPad archives: building, checking and reading (testable without Electron)
 ziplite.js       Minimal ZIP reading and writing for archives, using Node.js zlib (testable without Electron)
 sendto.js        The "Send to" shortcut and reading files passed at startup (testable without Electron)
-renderer/        The UI (index.html / styles.css / app.js), the history, Markdown and search logic (core.js), the English and Japanese texts (i18n.js), Mermaid diagrams (diagram.js),
+renderer/        The UI (index.html / styles.css / app.js), the history, Markdown and search logic (core.js), the bookmark tree (bmtree.js), the English and Japanese texts (i18n.js), Mermaid diagrams (diagram.js),
                  turning pasted formatted text (HTML) into Markdown (htmlmd.js),
                  the emoji list for emoji shortcodes (emoji.js, made from gemoji by tools/make-emoji.js),
                  and the Markdown Guide window (help.html / help.css / help.js / help-content.js)
@@ -662,6 +679,7 @@ EverPad は Windows 用のメモ帳です。テキストまたは Markdown で�
 - **全メモの検索**: 各メモの最新の版だけでなく、消したあとの文字も含めて履歴全体から探せます。
 - **検索と置換**: 大文字/小文字の区別、単語単位、正規表現を選べます。
 - **タグ**: メモの先頭のフロントマターにタグを書き(「編集」→「フロントマター(タグ)を挿入」)、`tag:名前` で検索すると、そのタグのメモを探せます。
+- **ブックマーク**: よく使うメモを、サイドパネルの「ブックマーク」タブに、フォルダに分けて置けます。題名の横の ☆(`Ctrl+D`)で開いているメモを追加し、ドラッグで並べ替えます。
 - **画像・ファイルの添付**: スクリーンショットを貼り付けたり、ファイルをドラッグ&ドロップしたりできます。
 - **ブラウザからのリンク**: Chrome や Edge のアドレスの左のアイコン(またはページの中のリンク)をメモにドラッグ&ドロップすると、`[ページのタイトル](URL)` を入れます。
 - **印刷・エクスポート**: メモを、プレビューと同じ整形した見た目で印刷したり、PDF や、画像も入った1つの Web ページのファイル(HTML・MHTML)として保存したりできます。見出し・リスト・表・画像・数式を保ったまま、AsciiDoc、Word 文書(`.docx`)、LaTeX(`.tex`)としても保存できます。
@@ -709,10 +727,10 @@ Microsoft Store 版では、更新は Microsoft Store から届くので、「�
 
 #### portable 版
 
-portable 版(`EverPad 0.53.3.exe`)は、実行ファイルと同じフォルダの `EverPad Data` にすべてを保存します。USB メモリなどに入れて持ち運べます。
+portable 版(`EverPad 0.54.0.exe`)は、実行ファイルと同じフォルダの `EverPad Data` にすべてを保存します。USB メモリなどに入れて持ち運べます。
 
 ```
-EverPad 0.53.3.exe
+EverPad 0.54.0.exe
 EverPad Data\
   settings\   設定、最近見たメモ、キャッシュ
   notes\      メモの保存先(デフォルト)
@@ -731,6 +749,8 @@ EverPad Data\
 | 新しいメモ | `Ctrl+N` |
 | 全メモから検索 | `Ctrl+F` |
 | 前に見たメモに戻る | `Alt+←` |
+| 開いているメモをブックマークに追加(入っていれば、入れるフォルダの変更か、外す) | `Ctrl+D`(題名の横の ☆ でも) |
+| ブックマークを表示 | `Ctrl+Shift+O` |
 | インポート(EverPad アーカイブとテキストファイル) | `Ctrl+O` |
 | テキストファイルとしてエクスポート | `Ctrl+Shift+E` |
 | 印刷 | `Ctrl+P` |
@@ -748,7 +768,7 @@ EverPad Data\
 | 字下げ / 字下げを戻す(今の行、または選んだ行) | `Tab` / `Shift+Tab`(「字下げと箇条書き」を見てください) |
 | 箇条書きの同じ項目の中で改行する(記号を付けない) | `Shift+Enter` |
 | 次を検索 / 前を検索 | `Enter` / `Shift+Enter`(バーを開いている間は `F3` / `Shift+F3` でも) |
-| 左側(メモ一覧と検索)の表示 / 非表示 | `Ctrl+B`(左上の三本線ボタンでも) |
+| サイドパネル(メモの一覧とブックマーク)の表示 / 非表示 | `Ctrl+B`(左上の三本線ボタンでも) |
 | 行番号の表示 / 非表示 | `Ctrl+L`(右下の「行番号」ボタンでも) |
 | 設定 | `Ctrl+,` |
 | 履歴で1つ前 / 1つ先の版へ | `←` / `→` |
@@ -830,6 +850,18 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
 - プレビューや履歴の「Markdown表示」ではクリック、「テキスト」表示では `Ctrl`+クリックで、そのメモに移動します。マウスを重ねると、参照先の今の題名が出ます。リンクはメモそのものを指し(メモの中の位置は指しません)、参照先の題名や中身が変わっても切れません。参照先を削除すると、リンクは灰色の取り消し線で表示され、クリックするとお知らせが出ます。
 - あるメモを参照しているメモを探すには、全メモの検索で `note:` に続けてそのメモID(プロパティに表示されます)を探します。印刷・PDF・テキストへの書き出しでは、リンクは書いたまま出ます。HTML・MHTML・AsciiDoc・Word・LaTeX では、他のメモへのリンクはただの文字になります。
 
+**ブックマーク**
+
+- 左側のサイドパネルには、「全メモ」(メモの一覧と検索)と「ブックマーク」の2つのタブがあります。最後に使ったタブを覚えておきます。
+- 開いているメモをブックマークに入れるには、題名の横の ☆ を押します(★ になります)。`Ctrl+D`(「ファイル」→「このメモをブックマークに追加」)や、「ブックマーク」タブの「☆ このメモを追加」でも入ります。メモの一覧でメモを右クリックして「ブックマークに追加」を選んでも入ります。入るのは、最後に使ったフォルダです(「☆ このメモを追加」では、「ブックマーク」タブで選んでいるフォルダ)。1つのメモは1か所にだけ入ります。
+- ブックマークに入っているメモで ★(か `Ctrl+D`)を押すと、入れるフォルダを選び直すか、ブックマークから外すメニューが出ます。
+- ブックマークをクリックすると、そのメモを開きます。ブックマークには、いつもメモの今の題名が出ます。削除したメモのブックマークは、灰色の「(削除されたメモ)」として残ります。ごみ箱からメモを戻せば、また開けます。要らなければ、右クリックの「ブックマークから外す」で外します。
+- 「新しいフォルダ」で、フォルダを作って名前を入れます(選んでいるフォルダの中か、選んでいるブックマークの次にできます)。名前は、右クリックの「名前の変更」(か `F2`)で変えられます。フォルダの中にもフォルダを作れます。
+- ブックマークやフォルダをドラッグすると、並べ替えられます。行の上の方・下の方にドロップするとその前・後ろに、フォルダの真ん中にドロップするとそのフォルダの中に入ります。下の空いた所にドロップすると、いちばん最後になります。閉じたフォルダの上で少し止めると、そのフォルダが開きます。
+- 「ブックマーク」タブのキー: `↑`・`↓` で移り、`→`・`←` でフォルダを開け閉めし、`Enter` でメモを開き、`F2` でフォルダの名前を変え、`Delete` でブックマークやフォルダを削除します。`Ctrl+Shift+O`(「表示」→「ブックマークを表示」)で、「ブックマーク」タブを出して、そこに移ります。
+- フォルダを削除すると、中のブックマークとフォルダも削除します(中身があれば、先に確かめます)。ブックマークを削除しても、メモは削除されません。ブックマークの操作は元に戻せません。
+- ブックマークは、保存先ごとに、保存先の `.everpad-bookmarks.json` に保存します。同じ保存先を使うほかのパソコンとも共有されます。保存先を読み取り専用で開いているときは、ブックマークからメモを開けますが、ブックマークは変えられません。フォルダを開いているかどうかは、パソコンごとに覚えます。
+
 **数式**
 
 - LaTeX の数式を `$` で囲むと文中の数式(`$E = mc^2$`)、`$$` だけの行で前後を囲むと独立した行の数式になります。`\( … \)`・`\[ … \]`・```` ```math ```` のコードブロックも使えます。化学式は `\ce{…}`(mhchem)で書けます(例: `$\ce{H2O}$`)。
@@ -865,7 +897,7 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
 
 **太字・斜体・取り消し線・コード**
 
-- 「テキスト」表示(またはプレビューで編集している部分)で文字を選んで右クリックし、「太字」「斜体」「取り消し線」「コード」を選びます(「編集」→「書式」にもあります)。選んだ文字を `**`・`*`・`~~`・`` ` `` で囲みます。Ctrl+B は左側の表示の切り替えなので、太字は `Ctrl+Shift+B` です。
+- 「テキスト」表示(またはプレビューで編集している部分)で文字を選んで右クリックし、「太字」「斜体」「取り消し線」「コード」を選びます(「編集」→「書式」にもあります)。選んだ文字を `**`・`*`・`~~`・`` ` `` で囲みます。Ctrl+B はサイドパネルの表示の切り替えなので、太字は `Ctrl+Shift+B` です。
 - 選択が複数行にまたがるときは、行ごとに装飾します(最初と最後の行は、選んだ部分だけ)。箇条書きの記号、チェックボックス、`>`、`#`、字下げと、前後の空白は記号の外に残すので、`- りんご` は `- **りんご**` になります。空の行、コードブロック、区切り線、表の `|---|` の行は飛ばし、表の行はセルごとに装飾します。
 - 選んだ部分がすべてすでにその装飾なら、外します(記号まで含めて選んでも、内側だけを選んでも同じです)。太字と斜体は重ねられます(`***文字***`)。一部だけ太字のときは、中の `**` を取ってから全体を太字にします。
 - 装飾したあとも同じ文字を選んだままなので、続けて別の装飾もかけられます。何も選んでいないときは、記号の組を入れて、カーソルを真ん中に置きます。1回の編集として履歴に残り、`Ctrl+Z` で元に戻せます。
@@ -1078,6 +1110,8 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
 
 このほか保存先には、メモ一覧用の索引 `.everpad-index.json`(題名・タグ・版数・更新時刻)があります。起動を速くするための控えで、消えても壊れても自動で作り直されます。
 
+ブックマーク(「ブックマーク」を参照)は、保存先の `.everpad-bookmarks.json` に置きます(ブックマークがあるときだけ)。中身はふつうの JSON です。読めないときは、ブックマークが無い状態で始め、次にブックマークを変えたときに、読めなかったファイルを `.everpad-bookmarks.corrupt-<日時>.json` の名前で残します。
+
 - バックアップは、保存先フォルダをコピーするだけです。
 - `.jsonl` が途中で壊れていた場合は、読める範囲までを使い、元のファイルを `.corrupt-…` という名前で残します。
 - メモを削除すると、そのメモのファイルと添付のフォルダがごみ箱に入ります。ごみ箱の無いドライブ(USB メモリ、ネットワークのフォルダ)では、Windows が元に戻せない形で消してしまうため、代わりに保存先の中の `.trash` フォルダに移します。アーカイブのインポートでメモを上書きするときも同じです。`.trash` の中身は、要らなくなったらご自身で削除してください。macOS と Linux では OS のゴミ箱に入れ、入れられなかったときだけ `.trash` に移します。
@@ -1177,15 +1211,15 @@ node tools/import-evernote.js <en_backup.db> <出力フォルダ> [--notebooks=t
 npm run dist
 ```
 
-`dist` フォルダに、インストーラー(`EverPad Setup 0.53.3.exe`)と、インストール不要の実行ファイル(portable 版)ができます。署名はしていないため、初めて実行するときに Windows が「Windows によって PC が保護されました」と表示することがあります。その場合は「詳細情報」→「実行」を選びます。インストーラーと portable 版は GitHub Actions でも作れます(下の「GitHub Actions で作る」を見てください)。
+`dist` フォルダに、インストーラー(`EverPad Setup 0.54.0.exe`)と、インストール不要の実行ファイル(portable 版)ができます。署名はしていないため、初めて実行するときに Windows が「Windows によって PC が保護されました」と表示することがあります。その場合は「詳細情報」→「実行」を選びます。インストーラーと portable 版は GitHub Actions でも作れます(下の「GitHub Actions で作る」を見てください)。
 
 #### Microsoft Store のパッケージを作る
 
-Windows で `npm run dist:store` を実行すると、Microsoft Store に提出するパッケージ `EverPad-0.53.3-store.appx` を `dist` フォルダに作ります(`package.json` の `build.appx` のパッケージ名と発行元は、Microsoft Store のアカウントのものです)。署名は Microsoft Store が付けるので、このファイルには署名がなく、ダブルクリックではインストールできません。
+Windows で `npm run dist:store` を実行すると、Microsoft Store に提出するパッケージ `EverPad-0.54.0-store.appx` を `dist` フォルダに作ります(`package.json` の `build.appx` のパッケージ名と発行元は、Microsoft Store のアカウントのものです)。署名は Microsoft Store が付けるので、このファイルには署名がなく、ダブルクリックではインストールできません。
 
 #### GitHub Actions で作る
 
-Mac や Linux のパソコンが無くても、リポジトリで Windows 版・macOS 版・Linux 版を作れます。GitHub の Actions タブで「Build (Windows / macOS / Linux)」を選び、「Run workflow」を押します(`v0.53.3` のような v で始まるタグを push したときも動きます)。終わったら、実行結果のページの下の Artifacts から `everpad-windows`(インストーラー、portable 版、Microsoft Store に出すパッケージ)、`everpad-macos`(`.dmg`)、`everpad-linux`(AppImage)をダウンロードします。GitHub へのサインインが必要で、ファイルは30日間残ります。リリースとしては公開しません。作ったものは一度起動して落ちないことを確かめ、スクリーンショットを `smoke-windows` / `smoke-macos` / `smoke-linux` に残します(Windows では、インストーラーで画面を出さずにインストール、アプリの中からの更新と同じやり方での入れ直し(同じ場所の EverPad が起動し直すこと)、アンインストールをして、設定とメモが残ることも確かめます。Microsoft Store に出すパッケージも、インストールして起動し、Windows App Certification Kit で検査します)。ただし、実機での確認の代わりにはなりません。この方法でダウンロードしたファイルは ZIP に入っています。macOS では下の、ダウンロードしたものを開くときの注意を、Linux では展開したあとに AppImage へ実行の許可を付け直すことを見てください。
+Mac や Linux のパソコンが無くても、リポジトリで Windows 版・macOS 版・Linux 版を作れます。GitHub の Actions タブで「Build (Windows / macOS / Linux)」を選び、「Run workflow」を押します(`v0.54.0` のような v で始まるタグを push したときも動きます)。終わったら、実行結果のページの下の Artifacts から `everpad-windows`(インストーラー、portable 版、Microsoft Store に出すパッケージ)、`everpad-macos`(`.dmg`)、`everpad-linux`(AppImage)をダウンロードします。GitHub へのサインインが必要で、ファイルは30日間残ります。リリースとしては公開しません。作ったものは一度起動して落ちないことを確かめ、スクリーンショットを `smoke-windows` / `smoke-macos` / `smoke-linux` に残します(Windows では、インストーラーで画面を出さずにインストール、アプリの中からの更新と同じやり方での入れ直し(同じ場所の EverPad が起動し直すこと)、アンインストールをして、設定とメモが残ることも確かめます。Microsoft Store に出すパッケージも、インストールして起動し、Windows App Certification Kit で検査します)。ただし、実機での確認の代わりにはなりません。この方法でダウンロードしたファイルは ZIP に入っています。macOS では下の、ダウンロードしたものを開くときの注意を、Linux では展開したあとに AppImage へ実行の許可を付け直すことを見てください。
 
 #### macOS と Linux(未確認)
 
@@ -1194,7 +1228,7 @@ EverPad は Windows で作り、Windows で動作を確かめています。Elec
 **作り方**: 使う OS の上で作ります(Windows の上では macOS 版と Linux 版を作れません)。Node.js を入れ、`package.json` のあるフォルダで `npm install` を実行してから、`npm start` で試すか、`npm run dist` で `dist` フォルダに次のものを作ります。
 
 - macOS: Apple シリコン(arm64)用と Intel の Mac(x64)用の `.dmg`(ディスクイメージ)
-- Linux: `EverPad-0.53.3.AppImage`(x64)
+- Linux: `EverPad-0.54.0.AppImage`(x64)
 
 **macOS**
 
@@ -1210,7 +1244,7 @@ EverPad は Windows で作り、Windows で動作を確かめています。Elec
 **Linux(AppImage)**
 
 - AppImage は Windows の portable 版と同じように動きます。設定とメモを、AppImage ファイルと同じフォルダの `EverPad Data` に保存します。そこに書き込めない場合は、設定を `~/.config/EverPad Portable` に、メモを `~/Documents/EverPad Portable` に保存します。
-- ダウンロードしたら、ファイルに実行の許可を付けます(`chmod +x EverPad-0.53.3.AppImage`、またはファイルのプロパティで)。
+- ダウンロードしたら、ファイルに実行の許可を付けます(`chmod +x EverPad-0.54.0.AppImage`、またはファイルのプロパティで)。
 - ディストリビューションによっては、AppImage を動かすのに FUSE 2 が必要です(`libfuse2` パッケージ。Ubuntu 24.04 では `libfuse2t64`)。
 - Ubuntu 24.04 以降では、セキュリティの制限(AppArmor と非特権ユーザー名前空間)のため、Electron の AppImage が起動しないことがあります。`--no-sandbox` を付けて起動すると回避できますが、Chromium のサンドボックス(安全のための仕組み)が無効になります。できれば AppArmor のプロファイルで許可してください。
 - インストールしないので、アプリの一覧には出ず、`.everpad` ファイルをダブルクリックしても EverPad は開きません。「ファイル」→「インポート…」か、ウィンドウへのドラッグを使います。
@@ -1240,7 +1274,7 @@ pasteclip.js     Word・Excel がコピーした画像の一時ファイルを�
 archive.js       EverPad アーカイブの作成・検査・読み込み(Electron なしでテストできる)
 ziplite.js       アーカイブに使う最小限の ZIP の読み書き。Node.js の zlib を使う(Electron なしでテストできる)
 sendto.js        「送る」メニューのショートカットと、起動時に渡されたファイルの取り出し(Electron なしでテストできる)
-renderer/        画面(index.html / styles.css / app.js)、履歴・Markdown・検索のロジック(core.js)、日本語と英語の文言(i18n.js)、Mermaid の図(diagram.js)、
+renderer/        画面(index.html / styles.css / app.js)、履歴・Markdown・検索のロジック(core.js)、ブックマークのツリー(bmtree.js)、日本語と英語の文言(i18n.js)、Mermaid の図(diagram.js)、
                  貼り付けた整形された文書(HTML)を Markdown にする処理(htmlmd.js)、
                  絵文字ショートコードの一覧(emoji.js。tools/make-emoji.js が gemoji から作る)、
                  「Markdown の書き方」の画面(help.html / help.css / help.js / help-content.js)

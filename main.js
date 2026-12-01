@@ -12,6 +12,7 @@ const { buildTemplate, buildAttachTemplate, formatItems, inlineItems, tableItems
 const { restoreBounds, captureBounds } = require('./windowstate');
 const I18N = require('./renderer/i18n');
 const NoteColor = require('./renderer/notecolor');
+const BmTree = require('./renderer/bmtree');
 const { portableLayout, dataDirToConfig, dataDirFromConfig, portableDirFromEnv } = require('./portable');
 const datalock = require('./datalock');
 const { macTemplate } = require('./macmenu');
@@ -536,7 +537,8 @@ ipcMain.handle('attach:open', (e, noteId, fileId) => {
 /* 添付を右クリックしたときのメニュー(画像: コピー・開く・場所を開く・名前をつけて保存、ファイル: 開く・場所を開く)。
    選んだ操作の結果を返す(画面側で知らせる)。x, y は右クリックした位置(画像をコピーできない形式のときに使う) */
 // 左の一覧(と検索結果)でメモを右クリックしたときのメニュー。先頭に対象の題名を出し、選んだ操作の名前を返す(操作は画面側で行う)
-ipcMain.handle('note:menu', (e, title, ro) => {
+// bm: そのメモがブックマークに入っているか(「ブックマークに追加」か「ブックマークから外す」を出す)
+ipcMain.handle('note:menu', (e, title, ro, bm) => {
   if (!fromOurWindow(e)) return null;
   return new Promise(resolve => {
     let chosen = false;
@@ -546,6 +548,7 @@ ipcMain.handle('note:menu', (e, title, ro) => {
       { type: 'separator' },
       { label: T('nmOpen'), click: pick('open') },
       { label: T('nmCopyLink'), click: pick('copyLink') },
+      { label: T(bm ? 'nmBmRemove' : 'nmBmAdd'), enabled: dirSt.mode !== 'ro', click: pick('bookmark') },
       { label: T('mExportMenu'), submenu: [
         { label: T('mExportText'), click: pick('exportText') },
         { label: T('mExportPdf'), click: pick('exportPdf') },
@@ -566,6 +569,86 @@ ipcMain.handle('note:menu', (e, title, ro) => {
     ]);
     menu.popup({ window: win, callback: () => setTimeout(() => { if (!chosen) resolve(null); }, 300) });
   });
+});
+
+/* ---------- ブックマーク ----------
+   ツリーは保存先の .everpad-bookmarks.json(形は renderer/bmtree.js)。画面がツリーを持ち、変えるたびに丸ごと送ってくる。
+   読み取り専用で開いているときは書かない。読むときも書くときも、BmTree.normalize で形を整える */
+ipcMain.handle('bm:load', e => {
+  if (!fromOurWindow(e)) return null;
+  const r = store.readBookmarks();
+  return { data: BmTree.normalize(r.data), mtime: r.mtime, bad: !!r.bad };
+});
+ipcMain.handle('bm:save', (e, data) => {
+  if (!fromOurWindow(e)) return false;
+  if (store.readOnly) return 'readonly';
+  try { return { ok: true, mtime: store.writeBookmarks(BmTree.normalize(data)) }; } catch (err) { return writeResult(err); }
+});
+// メニューを画面の (x, y) に出す(キーで開いたときも、押した場所の近くに出す)。選んだ操作の名前を返す
+function popupAt(template, x, y, chosenRef, resolve) {
+  const menu = Menu.buildFromTemplate(template);
+  const z = win.webContents.getZoomFactor();
+  const at = Number.isFinite(x) && Number.isFinite(y) ? { x: Math.round(x * z), y: Math.round(y * z) } : {};
+  menu.popup(Object.assign({ window: win, callback: () => setTimeout(() => { if (!chosenRef.chosen) resolve(null); }, 300) }, at));
+}
+/* ブックマークの欄の右クリックのメニュー。st: { kind: 'note' | 'folder' | 'blank', title, ro(読み取り専用で開いている), gone(削除されたメモ), x, y } */
+ipcMain.handle('bm:menu', (e, st) => {
+  if (!fromOurWindow(e) || !st) return null;
+  return new Promise(resolve => {
+    const ref = { chosen: false };
+    const pick = key => () => { ref.chosen = true; resolve(key); };
+    const ro = !!st.ro, head = t => [{ label: menuLabel('「' + String(t || '').slice(0, 40) + '」'), enabled: false }, { type: 'separator' }];
+    let tpl;
+    if (st.kind === 'note') {
+      tpl = head(st.title).concat([
+        { label: T('nmOpen'), enabled: !st.gone, click: pick('open') },
+        { type: 'separator' },
+        { label: T('bmmNewFolder'), enabled: !ro, click: pick('newFolder') },
+        { label: T('bmmRemove'), enabled: !ro, click: pick('remove') }
+      ]);
+    } else if (st.kind === 'folder') {
+      tpl = head(st.title).concat([
+        { label: T('bmmRename'), enabled: !ro, click: pick('rename') },
+        { label: T('bmmNewFolderIn'), enabled: !ro, click: pick('newFolder') },
+        { type: 'separator' },
+        { label: T('bmmDeleteFolder'), enabled: !ro, click: pick('deleteFolder') }
+      ]);
+    } else {
+      tpl = [
+        { label: T('bmmAddCurrent'), enabled: !ro && !st.added, click: pick('addCurrent') },
+        { label: T('bmmNewFolder'), enabled: !ro, click: pick('newFolder') }
+      ];
+    }
+    popupAt(tpl, st.x, st.y, ref, resolve);
+  });
+});
+/* 題名の横の ★ を押したとき(もうブックマークに入っているメモ): 入れるフォルダを選び直すか、外す。
+   st: { folders: [{ id, name, depth }], cur(今のフォルダの ID。いちばん上なら ''), x, y }。'remove' か 'move:<ID>'('move:' はいちばん上)を返す */
+ipcMain.handle('bm:starMenu', (e, st) => {
+  if (!fromOurWindow(e) || !st) return null;
+  return new Promise(resolve => {
+    const ref = { chosen: false };
+    const pick = key => () => { ref.chosen = true; resolve(key); };
+    const cur = String(st.cur || '');
+    const list = Array.isArray(st.folders) ? st.folders.slice(0, 300) : [];
+    const tpl = [{ label: T('bmsHead'), enabled: false }, { type: 'separator' },
+      { label: T('bmsTop'), type: 'radio', checked: cur === '', click: pick('move:') }]
+      .concat(list.map(f => ({ label: menuLabel(String.fromCharCode(0x3000).repeat(Math.max(0, Math.min(8, +f.depth || 0))) + (String(f.name || '') || T('bmNoName')).slice(0, 60)),
+        type: 'radio', checked: cur === f.id, click: pick('move:' + String(f.id)) })))
+      .concat([{ type: 'separator' }, { label: T('bmmRemove'), click: pick('remove') }]);
+    popupAt(tpl, st.x, st.y, ref, resolve);
+  });
+});
+/* フォルダを削除する前の確かめ(中にブックマークがあるとき)。初めは「キャンセル」(元に戻せないので) */
+ipcMain.handle('bm:confirmDelete', async (e, name, notes, folders) => {
+  if (!fromOurWindow(e)) return false;
+  const r = await dialog.showMessageBox(win, {
+    type: 'warning', title: APP_NAME, noLink: true, defaultId: 1, cancelId: 1,
+    buttons: [T('bmDelButton'), T('cancel')],
+    message: T('bmDelQ', { name: String(name || T('bmNoName')).slice(0, 60) }),
+    detail: T('bmDelDetail', { notes: +notes || 0, folders: +folders || 0 })
+  });
+  return r.response === 0;
 });
 
 // 数式・図を右クリックしたときのメニュー: 元の LaTeX・図の元の文をコピーする(kind: 'math' か 'diagram')。canEdit なら「数式を編集…」「図を編集…」も。
@@ -726,10 +809,10 @@ ipcMain.handle('history:prune', async (e, id, k, n, title) => {
    base: いま見ている表示(edit / preview。履歴の表示の中ではその元の表示。「表示」→「編集」「プレビュー」は、いま見ていないほうだけ押せる)、
    ro: 今のメモを変えられないか(メモの読み取り専用か、保存先を読み取り専用で開いている。書式・リンクの挿入・添付・古い履歴の削除を押せなくする)、
    noteRo: 今のメモ自体が読み取り専用か(「読み取り専用」のチェック)。押せない項目はキー操作も効かない */
-let ui = { edit: true, fmt: true, lines: true, back: false, hist: false, base: 'edit', ro: false, noteRo: false };
+let ui = { edit: true, fmt: true, lines: true, back: false, hist: false, base: 'edit', ro: false, noteRo: false, bm: false };
 ipcMain.on('ui:state', (e, st) => {
   if (!fromOurWindow(e) || !st) return;
-  const next = { edit: !!st.edit, fmt: !!st.fmt, lines: !!st.lines, back: !!st.back, hist: !!st.hist, base: st.base === 'preview' ? 'preview' : 'edit', ro: !!st.ro, noteRo: !!st.noteRo };
+  const next = { edit: !!st.edit, fmt: !!st.fmt, lines: !!st.lines, back: !!st.back, hist: !!st.hist, base: st.base === 'preview' ? 'preview' : 'edit', ro: !!st.ro, noteRo: !!st.noteRo, bm: !!st.bm };
   if (Object.keys(next).every(k => next[k] === ui[k])) return;
   ui = next;
   buildMenu();
@@ -1487,6 +1570,7 @@ function buildMenu() {
         { type: 'separator' },
         { label: T('mRecent'), submenu: recentMenu() },
         { id: 'back', label: T('mBack'), accelerator: A('back'), enabled: ui.back, click: () => send('back') },
+        { id: 'bookmark', label: T(ui.bm ? 'mBmEdit' : 'mBmAdd'), accelerator: A('bookmark'), enabled: dirSt.mode !== 'ro', click: () => send('bookmark') },
         { type: 'separator' },
         { label: T('mImport'), accelerator: A('import'), enabled: dirSt.mode !== 'ro', click: pickImport },
         { label: T('mExportMenu'), submenu: [
@@ -1548,6 +1632,7 @@ function buildMenu() {
         { label: T('mPrune'), accelerator: A('prune'), enabled: ui.hist && !ui.ro, click: () => send('prune') },
         { label: T('mShow'), accelerator: A('show'), click: () => send('show') },
         { label: T('mSide'), accelerator: A('side'), click: () => send('side') },
+        { label: T('mBookmarks'), accelerator: A('bookmarks'), click: () => send('bookmarks') },
         { label: T('mLines'), accelerator: A('lines'), enabled: ui.lines, click: () => send('lines') },
         { type: 'separator' },
         roleItem(KM, 'zoomIn', T('mZoomIn')),

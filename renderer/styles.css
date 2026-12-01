@@ -103,7 +103,7 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .brand .mark { font-family: var(--serif); font-weight: 700; font-size: 22px; letter-spacing: .04em; }
 .brand .tag { font-size: 12px; color: var(--fg-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; letter-spacing: .08em; }
 #noteList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; flex: 1; min-height: 0; }
-.note { display: block; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 9px 12px; cursor: pointer; min-width: 0; }
+.note { display: block; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 6.5px 12px; cursor: pointer; min-width: 0; }
 .note:hover { background: var(--surface-2); }
 .note[aria-current="true"] { background: var(--accent-soft); }
 .note.ctx-target, .hit.ctx-target { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -113,6 +113,47 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .foot .path { overflow-wrap: anywhere; font-family: var(--mono); font-size: 12px; }
 .foot .btn { padding: 4px 10px; font-size: 13px; }
 .foot-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+/* サイドパネルのタブ(全メモ・ブックマーク)と、それぞれの中身 */
+.sidetabs { align-self: stretch; }
+.sidetabs button { flex: 1; }
+.side-pane { display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; min-width: 0; }
+.side-pane[hidden] { display: none; }
+/* ブックマーク: フォルダは --lv(深さ)だけ字下げする。ドロップする場所は、行の上下の線(前・後ろ)か行の枠(フォルダの中) */
+.bm-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.bm-tools .btn { padding: 4px 10px; font-size: 13px; }
+.bm-tree, .bm-tree ul { list-style: none; margin: 0; padding: 0; }
+.bm-tree { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 32px; }
+.bm-tree li:focus, .bm-tree li:focus-visible { outline: none; }
+.bm-row { position: relative; display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px calc(8px + var(--lv, 0) * 16px); border-radius: 8px; cursor: pointer; min-width: 0; }
+.bm-row:hover { background: var(--surface-2); }
+.bm-tree li[aria-selected="true"] > .bm-row { background: var(--surface-2); }
+.bm-tree li.cur > .bm-row { background: var(--accent-soft); }
+.bm-tree li:focus-visible > .bm-row { outline: 2px solid var(--accent); outline-offset: -2px; }
+.bm-tw { width: 16px; height: 16px; flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--fg-2); }
+.bm-tw svg { width: 14px; height: 14px; fill: currentColor; transition: transform .12s; }
+.bm-tree li[aria-expanded="true"] > .bm-row .bm-tw svg { transform: rotate(90deg); }
+.bm-ic { width: 16px; height: 16px; flex: none; fill: currentColor; color: var(--fg-2); }
+/* フォルダとメモのアイコンは色を分ける(削除されたメモは薄い灰色) */
+.bm-ic-f { color: #FFD253; }
+/* メモのアイコンは、明るい表示のときだけ少し濃くする */
+:root { --bm-note: #8AA2BC; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bm-note: #AABED2; } }
+:root[data-theme="dark"] { --bm-note: #AABED2; }
+.bm-ic-n { color: var(--bm-note); }
+.bm-tree li.gone > .bm-row .bm-ic { color: var(--fg-2); opacity: .5; }
+.bm-nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bm-tree li.gone > .bm-row .bm-nm { color: var(--fg-2); font-style: italic; }
+.bm-row input { flex: 1; min-width: 0; font: inherit; padding: 1px 4px; }
+.bm-tree li.dragging > .bm-row { opacity: .45; }
+.bm-row.drop-into { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--accent-soft); }
+.bm-row.drop-before::before, .bm-row.drop-after::after { content: ''; position: absolute; left: calc(8px + var(--lv, 0) * 16px); right: 4px; height: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; }
+.bm-row.drop-before::before { top: -1px; }
+.bm-row.drop-after::after { bottom: -1px; }
+.bm-tree.drop-end { box-shadow: inset 0 -2px 0 var(--accent); }
+.bm-empty { margin: 0; font-size: 13px; color: var(--fg-2); line-height: 1.6; }
+/* 題名の横の ☆(ブックマークに入っていれば塗った ★) */
+.ibtn.bm-star svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.ibtn.bm-star[aria-pressed="true"] svg { fill: #e3a008; stroke: #e3a008; }
 
 /* ---- search ---- */
 .search { display: flex; flex-direction: column; gap: 8px; }
@@ -128,7 +169,7 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .results { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .rhead { margin: 0; font-size: 13px; color: var(--fg-2); line-height: 1.5; overflow-wrap: anywhere; }
 #resList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.hit { display: block; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 9px 12px; cursor: pointer; min-width: 0; }
+.hit { display: block; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 6.5px 12px; cursor: pointer; min-width: 0; }
 .hit:hover { background: var(--surface-2); }
 .hit .ht { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hit .hs { display: block; font-size: 13.5px; color: var(--fg-2); line-height: 1.55; overflow-wrap: anywhere; }

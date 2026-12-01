@@ -29,7 +29,13 @@ contextBridge.exposeInMainWorld('memoApi', {
   // 表の操作: プレビューのセルの右クリックのメニュー(選んだ操作を返す)と、「テキスト」表示の右クリックの前に知らせるカーソルの場所(表・数式)
   tableMenu: st => ipcRenderer.invoke('table:menu', st),
   editContext: st => ipcRenderer.sendSync('edit:ctx', st),
-  noteMenu: (title, ro) => ipcRenderer.invoke('note:menu', title, ro),
+  noteMenu: (title, ro, bm) => ipcRenderer.invoke('note:menu', title, ro, bm),
+  // ブックマーク(保存先の .everpad-bookmarks.json。読む・丸ごと書く・右クリックのメニュー・★ のメニュー・フォルダを消す前の確かめ)
+  bmLoad: () => ipcRenderer.invoke('bm:load'),
+  bmSave: data => ipcRenderer.invoke('bm:save', data),
+  bmMenu: st => ipcRenderer.invoke('bm:menu', st),
+  bmStarMenu: st => ipcRenderer.invoke('bm:starMenu', st),
+  bmConfirmDelete: (name, notes, folders) => ipcRenderer.invoke('bm:confirmDelete', name, notes, folders),
   setReadOnly: (id, on) => ipcRenderer.invoke('memo:setReadOnly', id, on),
   // 同じ保存先を開いている、ほかの EverPad(読み取り専用で開いたとき・編集の引き継ぎ)
   dirState: () => ipcRenderer.invoke('dir:state'),

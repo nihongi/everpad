@@ -53,7 +53,7 @@
 
   // q は検索欄の文字(前後の空白を除く)、qRaw はそのままの文字(最後の空白で、打っている途中のタグかが変わる)、
   // qText はそのうちタグ(tag:名前)を除いた検索語(色付けと、検索のバーに使う)
-  const S = { notes: [], active: null, mode: 'edit', hbase: 'edit', rev: 0, playing: false, speed: 1, q: '', qRaw: '', qText: '', scope: 'latest', lines: false, frOpen: false };
+  const S = { notes: [], active: null, mode: 'edit', hbase: 'edit', rev: 0, playing: false, speed: 1, q: '', qRaw: '', qText: '', scope: 'latest', lines: false, frOpen: false, bm: BmTree.empty(), bmMtime: 0, bmReady: false };
   // プレビューでの編集の状態(「プレビューでの編集」を参照。表示の切り替えやメモの移動で閉じるので、ここで用意する)
   const pe = { box: null, holder: null, el: null, kind: '', s: 0, e: 0, n: 0, pre: '', post: '', hasPost: false, start: '', row: 0, col: 0, html: '', init: '' };
   let peComposing = false, peNext = null, peLastCell = null, peCaret = null;
@@ -212,6 +212,7 @@
       li.appendChild(b);
       ul.appendChild(li);
     }
+    if (typeof bmSync === 'function') bmSync();   // ブックマークの題名・開いているメモ・★ も合わせる
   }
   function updateTitle() { retitleRecent(cur()); const t = shownTitle(titleOf(cur().text)); $('docTitle').textContent = t; document.title = t + ' - EverPad'; }
   function updateStatus() {
@@ -666,7 +667,7 @@
     // 行番号が出るのは、編集画面と、編集から入った履歴の表示(変更箇所の表示)だけ
     const lines = S.mode === 'edit' || (S.mode === 'history' && S.hbase === 'edit');
     $('lnBtn').disabled = !lines;   // 右下の「行番号」ボタンも、メニューと同じく行番号が出る表示でだけ押せる
-    api.setUiState({ edit: S.mode === 'edit', fmt: S.mode === 'edit' || pe.kind === 'block', lines: lines, back: back, hist: S.mode === 'history', base: S.hbase, ro: isRO(cur()), noteRo: !!(cur() && cur().ro) });
+    api.setUiState({ edit: S.mode === 'edit', fmt: S.mode === 'edit' || pe.kind === 'block', lines: lines, back: back, hist: S.mode === 'history', base: S.hbase, ro: isRO(cur()), noteRo: !!(cur() && cur().ro), bm: !!(S.bmReady && S.active && BmTree.hasNote(S.bm, S.active)) });
   }
   /* ---------- 「編集」と「プレビュー」を切り替えたときの位置合わせ ----------
      切り替える前の表示で基準の場所(元の文の行と、画面の上からの高さ)を決め、切り替えたあとの表示で、その行を同じ高さに出して一瞬光らせる。
@@ -1403,6 +1404,7 @@
     const q = $('q').value.trim();
     $('q').value = (!add || !q ? tok : parseQuery(q).tags.includes(tagKey(name)) ? q : q + ' ' + tok) + ' ';
     showSide();
+    setSideTab('notes', true);
     clearTimeout(qTimer);
     runSearch();
   }
@@ -4193,7 +4195,9 @@
     else if (name === 'replace') frOpen();
     else if (name === 'attach') pickAttachments();
     else if (name === 'side') toggleSide();
-    else if (name === 'search') { showSide(); $('q').focus(); $('q').select(); }
+    else if (name === 'search') { showSide(); setSideTab('notes', true); $('q').focus(); $('q').select(); }
+    else if (name === 'bookmark') bmStar();
+    else if (name === 'bookmarks') bmShowPane();
     else if (name === 'mode:history') toggleHistory();
     else if (name === 'prune') pruneHistory();
     else if (name.indexOf('fmt:') === 0) applyFormat(name.slice(4));
@@ -4201,7 +4205,7 @@
     else if (name === 'math') mathCommand();
     else if (name === 'diagram') diagramCommand();
     else if (name.indexOf('prefs:') === 0) { try { Object.assign(EDIT, JSON.parse(name.slice(6))); } catch (err) { /* 読めなければ今のまま */ } applyViewPrefs(); }
-    else if (name.indexOf('keys:') === 0) { try { Object.assign(KEYD, JSON.parse(name.slice(5))); applyKeyTitles(); } catch (err) { /* 読めなければ今のまま */ } }
+    else if (name.indexOf('keys:') === 0) { try { Object.assign(KEYD, JSON.parse(name.slice(5))); applyKeyTitles(); bmSync(); } catch (err) { /* 読めなければ今のまま */ } }
     else if (name === 'keys') showKeys();
     else if (name === 'updCanceled') toast(T('updCanceled'));
     else if (name === 'settings') showSettings();
@@ -4551,7 +4555,7 @@
     document.querySelectorAll('.ctx-target').forEach(x => x.classList.remove('ctx-target'));
     row.classList.add('ctx-target');
     let action = null;
-    try { action = await api.noteMenu(shownTitle(n.loaded ? titleOf(n.text) : n.title), isRO(n)); } catch (err) { action = null; }
+    try { action = await api.noteMenu(shownTitle(n.loaded ? titleOf(n.text) : n.title), isRO(n), bmHas(id)); } catch (err) { action = null; }
     row.classList.remove('ctx-target');
     if (action) noteAction(action, id);
   });
@@ -4559,6 +4563,7 @@
     if (action === 'open') { openNoteById(id, 'noteDeleted'); return; }
     if (action === 'delete') { deleteNote(id); return; }
     if (action === 'readonly') { toggleReadOnly(id); return; }
+    if (action === 'bookmark') { bmToggleNote(id); return; }
     if (action === 'copyLink') {
       const n = S.notes.find(x => x.id === id);
       if (!n) return;
@@ -4581,6 +4586,465 @@
     else if (action === 'exportPptx') exportPage('pptx', n);
     else if (action === 'exportArchive') exportArchive(n);
   }
+
+  /* ---------- ブックマーク ----------
+     左の欄の「ブックマーク」タブに、保存先の .everpad-bookmarks.json のツリー(形と操作は renderer/bmtree.js)を出す。
+     メモは今の題名で出し、削除したメモは「(削除されたメモ)」として残す(ごみ箱から戻せば、また開ける)。
+     変えるたびに、ツリーを丸ごと main.js に送って書く。読み取り専用で開いているときは、見る・開くだけ。
+     フォルダの開け閉めと、最後に使ったフォルダは、パソコンごとの見え方なので、保存先ごとに localStorage に置く。
+     ほかのアプリから戻ったとき(保存先を読み直すとき)に、ほかの EverPad が書き換えていれば読み直す */
+  const BM_DRAG = 'application/x-everpad-bookmark';
+  const BM_FOLDER_SVG = '<svg class="bm-ic bm-ic-f" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4l2 2h7A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>';
+  // フォルダを開け閉めする三角(開いているときは CSS で90度回す)
+  const BM_TW_SVG = '<svg viewBox="0 0 16 16"><path d="M5 2.5 12 8l-7 5.5z"/></svg>';
+  const BM_NOTE_SVG = '<svg class="bm-ic bm-ic-n" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V9h5.5z"/></svg>';
+  const bmOpenKey = () => 'everpad:bmOpen:' + S.dir;
+  const bmLastKey = () => 'everpad:bmLast:' + S.dir;
+  let bmOpen = new Set();          // 開いているフォルダの ID
+  let bmSel = null;                // 選んでいる項目の key('n:<ID>' か 'f:<ID>')
+  let bmEditing = null;            // 名前を変えているフォルダの ID
+  let bmDrag = null;               // ドラッグしている項目の key
+  let bmHover = { id: null, t: 0 };   // ドラッグ中に、閉じたフォルダの上で止まっているとき(少しすると開く)
+  let bmPending = 0, bmSaving = Promise.resolve(), bmStarOn = null;
+  const bmTree = () => $('bmTree');
+  const bmItems = () => [...bmTree().querySelectorAll('li[role="treeitem"]')];   // 見えている項目(閉じたフォルダの中は作らない)
+  const bmLi = key => bmItems().find(li => li.dataset.key === key) || null;
+  const bmShown = () => !$('bmPane').hidden;
+  const bmHas = id => !!(S.bmReady && id && BmTree.hasNote(S.bm, id));
+  function bmTitleOf(id) {
+    const n = S.notes.find(x => x.id === id);
+    return n ? shownTitle(n.loaded ? titleOf(n.text) : n.title) : null;
+  }
+  function bmFolderName(id) {
+    const h = id ? BmTree.find(S.bm, 'f:' + id) : null;
+    return h ? h.item.name || T('bmNoName') : T('bmTop');
+  }
+  function bmLoadOpen() {
+    try { const a = JSON.parse(localStorage.getItem(bmOpenKey()) || '[]'); bmOpen = new Set(Array.isArray(a) ? a.filter(x => typeof x === 'string') : []); } catch (e) { bmOpen = new Set(); }
+  }
+  function bmSaveOpen() { try { localStorage.setItem(bmOpenKey(), JSON.stringify([...bmOpen].slice(-2000))); } catch (e) { /* 覚えられなくても動く */ } }
+  function bmLastFolder() {
+    let id = null;
+    try { id = localStorage.getItem(bmLastKey()); } catch (e) { id = null; }
+    return id && BmTree.find(S.bm, 'f:' + id) ? id : null;
+  }
+  function bmSetLast(id) { try { if (id) localStorage.setItem(bmLastKey(), id); else localStorage.removeItem(bmLastKey()); } catch (e) { /* 覚えられなくても動く */ } }
+
+  /* 左の欄のタブ: 'notes'(メモの一覧と検索)か 'bm'(ブックマーク)。どちらを出していたかは次に起動したときも使う */
+  function setSideTab(tab, persist) {
+    const bm = tab === 'bm';
+    $('tabNotes').setAttribute('aria-selected', String(!bm));
+    $('tabBm').setAttribute('aria-selected', String(bm));
+    $('tabNotes').tabIndex = bm ? -1 : 0;
+    $('tabBm').tabIndex = bm ? 0 : -1;
+    $('notesPane').hidden = bm;
+    $('bmPane').hidden = !bm;
+    if (bm && S.bmReady) renderBm();
+    if (persist) { try { localStorage.setItem('everpad:sideTab', bm ? 'bm' : 'notes'); } catch (e) { /* 無くても動く */ } }
+  }
+  $('sideTabs').addEventListener('click', e => { const b = e.target.closest('button[data-pane]'); if (b) setSideTab(b.dataset.pane, true); });
+  $('sideTabs').addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next = bmShown() ? 'notes' : 'bm';
+    setSideTab(next, true);
+    $(next === 'bm' ? 'tabBm' : 'tabNotes').focus();
+  });
+  // 「ブックマークを表示」(Ctrl+Shift+O): 左の欄を出して、ブックマークのタブにし、ツリーに移る
+  function bmShowPane() {
+    showSide();
+    setSideTab('bm', true);
+    const li = bmItems().find(x => x.tabIndex === 0);
+    if (li) li.focus(); else $('bmAddBtn').focus();
+  }
+
+  async function bmInit() {
+    bmLoadOpen();
+    let tab = 'notes';
+    try { tab = localStorage.getItem('everpad:sideTab') === 'bm' ? 'bm' : 'notes'; } catch (e) { /* メモの一覧 */ }
+    setSideTab(tab, false);
+    await bmReload(true);
+  }
+  /* 保存先から読み直す(force でなければ、ファイルが変わっていたときだけ)。名前の変更・ドラッグ・書き込みの途中は、次の機会にする */
+  async function bmReload(force) {
+    if (!force && (bmEditing || bmDrag || bmPending)) return;
+    let r = null;
+    try { r = await api.bmLoad(); } catch (e) { r = null; }
+    if (!r || !r.data) return;
+    if (!force && (r.mtime === S.bmMtime || bmEditing || bmDrag || bmPending)) return;
+    S.bm = r.data;
+    S.bmMtime = r.mtime;
+    S.bmReady = true;
+    if (r.bad && force) toast(T('bmBadFile'), 8000);
+    bmSync();
+  }
+  /* ツリーを変えて、書く。変えられないとき(読み取り専用・同じツリー)は false */
+  function bmCommit(next) {
+    if (!S.bmReady || !next || next === S.bm) return false;
+    if (S.dirRO) { toast(T('bmRo')); return false; }
+    S.bm = next;
+    bmSync();
+    bmPending++;
+    bmSaving = bmSaving.then(async () => {
+      let r = null;
+      try { r = await api.bmSave(S.bm); } catch (e) { r = null; }
+      if (r && r.ok) S.bmMtime = r.mtime;
+      else toast(T(r === 'readonly' ? 'bmRo' : 'bmSaveFailed'));
+    }).finally(() => { bmPending--; });
+    return true;
+  }
+  /* 今のメモがブックマークに入っているか(★)と、ツリーを画面に合わせる。メモの一覧を作り直すたびにも呼ぶ(題名・開いているメモ) */
+  function bmSync() {
+    if (!S.bmReady) return;
+    updateStar();
+    if (bmShown()) renderBm();
+  }
+  function updateStar() {
+    const on = bmHas(S.active);
+    const k = KEYD.bookmark ? ' (' + KEYD.bookmark + ')' : '';
+    const star = $('bmStar'), t = T(on ? 'bmStarEdit' : 'bmStarAdd', { k: k });
+    star.setAttribute('aria-pressed', String(on));
+    star.title = t;
+    star.setAttribute('aria-label', t);
+    const add = $('bmAddBtn');
+    add.textContent = T(on ? 'bmAddedBtn' : 'bmAddBtn');
+    add.title = T(on ? 'bmAddedBtnTitle' : 'bmAddBtnTitle', { k: k });
+    add.disabled = !S.active || (!on && S.dirRO);
+    $('bmFolderBtn').disabled = S.dirRO;
+    if (on !== bmStarOn) { bmStarOn = on; sendUiState(); }
+  }
+  function renderBm() {
+    if (bmEditing) return;   // 名前を変えている欄を消さない(終わったら作り直す)
+    const ul = bmTree(), ro = S.dirRO, top = ul.scrollTop;
+    const hadFocus = ul.contains(document.activeElement);
+    ul.textContent = '';
+    (function walk(list, lv, parent) {
+      for (const it of list) {
+        const key = BmTree.keyOf(it);
+        const li = document.createElement('li');
+        li.setAttribute('role', 'treeitem');
+        li.setAttribute('aria-level', String(lv + 1));
+        li.dataset.key = key;
+        li.tabIndex = -1;
+        li.draggable = !ro;
+        if (key === bmDrag) li.classList.add('dragging');
+        const row = document.createElement('div');
+        row.className = 'bm-row';
+        row.style.setProperty('--lv', String(lv));
+        const open = !!it.f && bmOpen.has(it.f);
+        row.innerHTML = '<span class="bm-tw" aria-hidden="true">' + (it.f ? BM_TW_SVG : '') + '</span>' + (it.f ? BM_FOLDER_SVG : BM_NOTE_SVG) + '<span class="bm-nm"></span>';
+        let name;
+        if (it.f) {
+          li.setAttribute('aria-expanded', String(open));
+          name = it.name || T('bmNoName');
+        } else {
+          const t = bmTitleOf(it.n);
+          if (t == null) li.classList.add('gone');
+          if (it.n === S.active) { li.classList.add('cur'); li.setAttribute('aria-current', 'true'); }
+          name = t == null ? T('bmGone') : t;
+        }
+        row.querySelector('.bm-nm').textContent = name;
+        row.title = name;
+        li.appendChild(row);
+        if (open && it.items.length) {
+          const g = document.createElement('ul');
+          g.setAttribute('role', 'group');
+          walk(it.items, lv + 1, g);
+          li.appendChild(g);
+        }
+        parent.appendChild(li);
+      }
+    })(S.bm.items, 0, ul);
+    if (bmSel && !BmTree.find(S.bm, bmSel)) bmSel = null;
+    const items = bmItems();
+    let tab = bmSel ? items.find(li => li.dataset.key === bmSel) : null;
+    if (!tab) tab = items.find(li => li.classList.contains('cur')) || items[0] || null;
+    for (const li of items) li.setAttribute('aria-selected', String(!!bmSel && li.dataset.key === bmSel));
+    if (tab) tab.tabIndex = 0;
+    ul.scrollTop = top;
+    const empty = !S.bm.items.length;
+    $('bmEmpty').hidden = !empty;
+    if (empty) $('bmEmpty').textContent = T('bmEmpty', { k: KEYD.bookmark || '' });
+    if (hadFocus && tab) tab.focus({ preventScroll: true });
+  }
+  // 項目を選ぶ(作り直さずに、選んだ印とキーで移る先だけを変える)。focus なら、その項目に移る
+  function bmSelect(key, focus) {
+    bmSel = key;
+    for (const li of bmItems()) {
+      const on = li.dataset.key === key;
+      li.setAttribute('aria-selected', String(on));
+      li.tabIndex = on ? 0 : -1;
+      if (on && focus) { li.focus(); li.scrollIntoView({ block: 'nearest' }); }
+    }
+  }
+  function bmFocusSel() { const li = bmSel && bmLi(bmSel); if (li) { li.focus(); li.scrollIntoView({ block: 'nearest' }); } }
+  function bmToggle(id, open) {
+    const on = open === undefined ? !bmOpen.has(id) : open;
+    if (on) bmOpen.add(id); else bmOpen.delete(id);
+    bmSaveOpen();
+    renderBm();
+  }
+  // メモを、入っているフォルダをすべて開いて見せ、選ぶ
+  function bmReveal(id, focus) {
+    const h = BmTree.find(S.bm, 'n:' + id);
+    if (!h) return;
+    for (const f of h.path) bmOpen.add(f.f);
+    bmSaveOpen();
+    bmSel = 'n:' + id;
+    renderBm();
+    if (focus) bmFocusSel(); else { const li = bmLi(bmSel); if (li) li.scrollIntoView({ block: 'nearest' }); }
+  }
+  function bmOpenNote(id) { openNoteById(id, 'noteDeleted'); }
+
+  /* メモをブックマークに入れる(folder を省くと、最後に使ったフォルダ。無ければいちばん上) */
+  function bmAddNote(id, folder) {
+    const to = folder !== undefined ? folder : bmLastFolder();
+    if (!bmCommit(BmTree.addNote(S.bm, id, to))) return false;
+    toast(T('bmAdded', { title: bmTitleOf(id) || '', folder: bmFolderName(to) }));
+    if (bmShown()) bmReveal(id);
+    return true;
+  }
+  // 一覧の右クリックの「ブックマークに追加」・「ブックマークから外す」
+  function bmToggleNote(id) {
+    if (!S.bmReady) return;
+    if (!BmTree.hasNote(S.bm, id)) { bmAddNote(id); return; }
+    if (bmCommit(BmTree.remove(S.bm, 'n:' + id))) toast(T('bmRemoved', { title: bmTitleOf(id) || T('bmGone') }));
+  }
+  /* 題名の横の ☆(と Ctrl+D): 入っていなければ入れる。入っていれば、入れるフォルダを選び直すか外すメニューを出す */
+  async function bmStar() {
+    const n = cur();
+    if (!n || !S.bmReady) return;
+    if (S.dirRO) { toast(T('bmRo')); return; }
+    const f = BmTree.folderOf(S.bm, n.id);
+    if (f === undefined) { bmAddNote(n.id); return; }
+    const r = $('bmStar').getBoundingClientRect();
+    let act = null;
+    try { act = await api.bmStarMenu({ folders: BmTree.folders(S.bm), cur: f || '', x: r.left, y: r.bottom }); } catch (e) { act = null; }
+    if (!act || !BmTree.hasNote(S.bm, n.id)) return;
+    const title = bmTitleOf(n.id) || '';
+    if (act === 'remove') { if (bmCommit(BmTree.remove(S.bm, 'n:' + n.id))) toast(T('bmRemoved', { title: title })); return; }
+    if (act.indexOf('move:') !== 0) return;
+    const to = act.slice(5) || null;
+    if (to === f) return;
+    if (bmCommit(BmTree.move(S.bm, 'n:' + n.id, to, null))) {
+      bmSetLast(to);
+      toast(T('bmMoved', { title: title, folder: bmFolderName(to) }));
+      if (bmShown()) bmReveal(n.id);
+    }
+  }
+  $('bmStar').addEventListener('click', bmStar);
+  // 「☆ このメモを追加」: 選んでいるフォルダ(メモを選んでいれば、そのメモのフォルダ)に入れる。もう入っていれば、ツリーの中で示す
+  $('bmAddBtn').addEventListener('click', () => {
+    const n = cur();
+    if (!n || !S.bmReady) return;
+    if (BmTree.hasNote(S.bm, n.id)) { bmReveal(n.id, true); return; }
+    const h = bmSel ? BmTree.find(S.bm, bmSel) : null;
+    const to = h ? (h.item.f ? h.item.f : h.folder ? h.folder.f : null) : undefined;
+    if (bmAddNote(n.id, to) && to !== undefined) bmSetLast(to);
+  });
+  /* 新しいフォルダ: near(key)がフォルダならその中の最後、メモならその次、無ければいちばん上の最後。作ったら名前を変える欄を開く */
+  function bmNewFolder(near) {
+    if (!S.bmReady) return;
+    if (S.dirRO) { toast(T('bmRo')); return; }
+    const h = near ? BmTree.find(S.bm, near) : null;
+    let parent = null, index = null;
+    if (h && h.item.f) { parent = h.item.f; bmOpen.add(parent); bmSaveOpen(); }
+    else if (h) { parent = h.folder ? h.folder.f : null; index = h.index + 1; }
+    const r = BmTree.addFolder(S.bm, parent, T('bmNewFolder'), index);
+    if (!r.id) return;
+    bmSel = 'f:' + r.id;
+    if (bmCommit(r.tree)) bmRename(r.id);
+  }
+  $('bmFolderBtn').addEventListener('click', () => bmNewFolder(bmSel));
+  /* フォルダの名前を、その行の中で変える(Enter で決める、Esc でやめる、ほかをクリックしても決める) */
+  function bmRename(id) {
+    if (S.dirRO) { toast(T('bmRo')); return; }
+    if (!bmShown()) setSideTab('bm', true);
+    const h = BmTree.find(S.bm, 'f:' + id);
+    if (!h) return;
+    for (const f of h.path) bmOpen.add(f.f);
+    bmSel = 'f:' + id;
+    renderBm();
+    const li = bmLi('f:' + id);
+    if (!li) return;
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.value = h.item.name;
+    inp.maxLength = BmTree.MAX_NAME;
+    inp.spellcheck = false;
+    inp.setAttribute('aria-label', T('bmFolderName'));
+    li.querySelector('.bm-nm').replaceWith(inp);
+    li.draggable = false;
+    bmEditing = id;
+    inp.focus();
+    inp.select();
+    let done = false;
+    const finish = ok => {
+      if (done) return;
+      done = true;
+      bmEditing = null;
+      const cur0 = BmTree.find(S.bm, 'f:' + id);
+      if (!(ok && cur0 && BmTree.cleanName(inp.value) !== cur0.item.name && bmCommit(BmTree.rename(S.bm, id, inp.value)))) renderBm();
+      bmFocusSel();
+    };
+    inp.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    });
+    inp.addEventListener('blur', () => finish(true));
+    for (const t of ['click', 'mousedown', 'dblclick']) inp.addEventListener(t, e => e.stopPropagation());
+  }
+  /* 外す・削除する(フォルダは中身ごと。中身があれば先に確かめる)。選んでいた印は、次の項目(無ければ前の項目)に移す */
+  async function bmDeleteItem(key) {
+    if (S.dirRO) { toast(T('bmRo')); return; }
+    const h = BmTree.find(S.bm, key);
+    if (!h) return;
+    if (h.item.f) {
+      const c = BmTree.contents(S.bm, h.item.f);
+      if ((c.notes || c.folders) && !(await api.bmConfirmDelete(h.item.name || T('bmNoName'), c.notes, c.folders))) return;
+    }
+    const items = bmItems(), i = items.findIndex(li => li.dataset.key === key), gone = items[i];
+    const nb = gone ? items.slice(i + 1).find(x => !gone.contains(x)) || items[i - 1] : null;
+    const hadFocus = bmTree().contains(document.activeElement);
+    bmSel = nb ? nb.dataset.key : null;
+    if (!bmCommit(BmTree.remove(S.bm, key))) return;
+    if (!h.item.f) toast(T('bmRemoved', { title: bmTitleOf(h.item.n) || T('bmGone') }));
+    if (hadFocus) bmFocusSel();
+  }
+
+  bmTree().addEventListener('click', e => {
+    const li = e.target.closest('li[role="treeitem"]');
+    if (!li || bmEditing) return;
+    const key = li.dataset.key;
+    bmSelect(key);
+    if (key.indexOf('f:') === 0) { bmToggle(key.slice(2)); bmFocusSel(); }
+    else bmOpenNote(key.slice(2));
+  });
+  bmTree().addEventListener('keydown', e => {
+    if (bmEditing || e.target.tagName === 'INPUT' || e.altKey || e.ctrlKey || e.metaKey) return;
+    const li = e.target.closest('li[role="treeitem"]');
+    if (!li) return;
+    const items = bmItems(), i = items.indexOf(li), key = li.dataset.key, fid = key.indexOf('f:') === 0 ? key.slice(2) : null;
+    let to = null;
+    if (e.key === 'ArrowDown') to = items[i + 1];
+    else if (e.key === 'ArrowUp') to = items[i - 1];
+    else if (e.key === 'Home') to = items[0];
+    else if (e.key === 'End') to = items[items.length - 1];
+    else if (e.key === 'ArrowRight') { if (fid && !bmOpen.has(fid)) { bmToggle(fid, true); bmFocusSel(); } else if (fid) to = li.querySelector('li[role="treeitem"]'); }
+    else if (e.key === 'ArrowLeft') { if (fid && bmOpen.has(fid)) { bmToggle(fid, false); bmFocusSel(); } else to = li.parentElement.closest('li[role="treeitem"]'); }
+    else if (e.key === 'Enter') { if (fid) { bmToggle(fid); bmFocusSel(); } else bmOpenNote(key.slice(2)); }
+    else if (e.key === 'F2') { if (fid) bmRename(fid); }
+    else if (e.key === 'Delete') bmDeleteItem(key);
+    else return;
+    e.preventDefault();
+    if (to) bmSelect(to.dataset.key, true);
+  });
+  // ツリーの上でフォーカスを受けたら(Tab で入ったとき)、その項目を選んだことにする
+  bmTree().addEventListener('focusin', e => {
+    const li = e.target.closest && e.target.closest('li[role="treeitem"]');
+    if (li && !bmEditing && li.dataset.key !== bmSel) bmSelect(li.dataset.key);
+  });
+  /* 右クリックのメニュー(アプリケーションキー・Shift+F10 でも。そのときはフォーカスのある項目) */
+  $('bmPane').addEventListener('contextmenu', async e => {
+    if (e.target.closest('input')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!S.bmReady || bmEditing) return;
+    const li = e.target.closest('#bmTree li[role="treeitem"]');
+    const key = li ? li.dataset.key : null, h = key ? BmTree.find(S.bm, key) : null;
+    const row = li ? li.querySelector('.bm-row') : null, rr = row ? row.getBoundingClientRect() : null;
+    const x = e.clientX || e.clientY ? e.clientX : rr ? rr.left + 24 : undefined;
+    const y = e.clientX || e.clientY ? e.clientY : rr ? rr.bottom : undefined;
+    let st;
+    if (h && h.item.f) st = { kind: 'folder', title: h.item.name || T('bmNoName') };
+    else if (h) { const t = bmTitleOf(h.item.n); st = { kind: 'note', title: t == null ? T('bmGone') : t, gone: t == null }; }
+    else st = { kind: 'blank', added: !cur() || bmHas(S.active) };
+    st.ro = S.dirRO; st.x = x; st.y = y;
+    if (key) bmSelect(key);
+    let act = null;
+    try { act = await api.bmMenu(st); } catch (err) { act = null; }
+    if (act === 'open' && h && !h.item.f) bmOpenNote(h.item.n);
+    else if (act === 'remove' || act === 'deleteFolder') bmDeleteItem(key);
+    else if (act === 'rename' && h && h.item.f) bmRename(h.item.f);
+    else if (act === 'newFolder') bmNewFolder(key);
+    else if (act === 'addCurrent' && cur()) bmAddNote(cur().id);
+  });
+
+  /* ドラッグ&ドロップ: 行の上の方・下の方に落とすとその前・後ろ、フォルダの真ん中に落とすとその中(最後)。
+     開いているフォルダの下の方は、そのフォルダの先頭。ツリーの下の空いた所は、いちばん上の最後。
+     閉じたフォルダの上で少し止まると、そのフォルダを開く。フォルダを自分の中には入れられない */
+  function bmDropAt(e) {
+    const li = e.target.closest && e.target.closest('#bmTree li[role="treeitem"]');
+    if (!li) return { folder: null, index: null, row: null, cls: '' };
+    const row = li.querySelector('.bm-row'), r = row.getBoundingClientRect();
+    const y = r.height > 0 ? (e.clientY - r.top) / r.height : 0;
+    const key = li.dataset.key, h = BmTree.find(S.bm, key);
+    if (!h) return null;
+    if (h.item.f && y > 0.25 && y < 0.75) return { folder: h.item.f, index: null, row: row, cls: 'drop-into', hover: h.item.f };
+    const after = y >= 0.5;
+    if (after && h.item.f && bmOpen.has(h.item.f) && h.item.items.length) return { folder: h.item.f, index: 0, row: row, cls: 'drop-after' };
+    return { folder: h.folder ? h.folder.f : null, index: h.index + (after ? 1 : 0), row: row, cls: after ? 'drop-after' : 'drop-before' };
+  }
+  function bmClearDrop() {
+    bmTree().classList.remove('drop-end');
+    for (const r of bmTree().querySelectorAll('.drop-into, .drop-before, .drop-after')) r.classList.remove('drop-into', 'drop-before', 'drop-after');
+  }
+  function bmEndDrag() {
+    clearTimeout(bmHover.t);
+    bmHover = { id: null, t: 0 };
+    bmClearDrop();
+    for (const li of bmTree().querySelectorAll('.dragging')) li.classList.remove('dragging');
+    bmDrag = null;
+  }
+  bmTree().addEventListener('dragstart', e => {
+    const li = e.target.closest && e.target.closest('li[role="treeitem"]');
+    if (!li || S.dirRO || bmEditing) { e.preventDefault(); return; }
+    bmDrag = li.dataset.key;
+    e.dataTransfer.setData(BM_DRAG, bmDrag);
+    e.dataTransfer.effectAllowed = 'move';
+    li.classList.add('dragging');
+    bmSelect(bmDrag);
+  });
+  bmTree().addEventListener('dragover', e => {
+    if (!bmDrag) return;
+    const d = bmDropAt(e);
+    bmClearDrop();
+    const self = d && d.row && d.row.parentElement.dataset.key === bmDrag;
+    if (!d || self || !BmTree.move(S.bm, bmDrag, d.folder, d.index)) {
+      e.dataTransfer.dropEffect = 'none';
+      clearTimeout(bmHover.t); bmHover = { id: null, t: 0 };
+      return;
+    }
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (d.row) d.row.classList.add(d.cls); else bmTree().classList.add('drop-end');
+    if (d.hover && !bmOpen.has(d.hover)) {
+      if (bmHover.id !== d.hover) {
+        clearTimeout(bmHover.t);
+        const id = d.hover;
+        bmHover = { id: id, t: setTimeout(() => { if (bmDrag) bmToggle(id, true); }, 700) };
+      }
+    } else { clearTimeout(bmHover.t); bmHover = { id: null, t: 0 }; }
+  });
+  bmTree().addEventListener('dragleave', e => { if (!e.relatedTarget || !bmTree().contains(e.relatedTarget)) bmClearDrop(); });
+  bmTree().addEventListener('drop', e => {
+    if (!bmDrag) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const key = bmDrag, d = bmDropAt(e);
+    bmEndDrag();
+    if (!d || (d.row && d.row.parentElement.dataset.key === key)) return;
+    const next = BmTree.move(S.bm, key, d.folder, d.index);
+    if (!next) { toast(T('bmCantMove')); return; }
+    bmSel = key;
+    if (d.cls === 'drop-into' && d.folder) { bmOpen.add(d.folder); bmSaveOpen(); }
+    bmCommit(next);
+    bmFocusSel();
+  });
+  // ドラッグを、ツリーの外で終えたとき(dragend は、元の行を作り直していると来ないことがあるので、次のマウスの操作でも終える)
+  bmTree().addEventListener('dragend', bmEndDrag);
+  document.addEventListener('pointerdown', () => { if (bmDrag) bmEndDrag(); }, true);
 
   /* ---------- 最近見たメモ ----------
      保存先ごとに localStorage に控える(題名も控えるので、削除したメモも一覧に出せる)。
@@ -5054,6 +5518,7 @@
       if (pendingOps.size) flush();   // 読み取り専用の間に書けなかった分
     } else S.dirRO = true;
     renderDirBar();
+    bmSync();   // ブックマークを変えられるか(ボタン・ドラッグ)
     if (!cur()) return;
     applyRO();
     sendUiState();
@@ -5131,6 +5596,7 @@
       show(next.id);
     } else if (listChanged) renderList();
     if (S.q) runSearch({ view: false });
+    await bmReload();   // ほかの EverPad がブックマークを変えていれば読み直す
   }
   const metaOf = r => (r ? { c: r.c, t: r.t, imported: r.imported || 0, base: r.base || 0, n: r.n, title: r.title, tags: r.tags || [], ro: !!r.ro } : {});
   /* 開いているメモを保存先から読み直して、表示し直す(スクロールの位置とカーソルはなるべく保つ) */
@@ -5292,6 +5758,7 @@
     renderDirBar();
     loadRecent();
     loadPos();
+    await bmInit();   // ブックマークと、左の欄のタブ(メモを開く前に。一覧を作るときに ★ も合わせる)
     // 起動時は一覧用の情報だけ受け取る。履歴を含む中身は、開いたメモの分だけ読む
     S.notes = data.notes.map(r => ({ id: r.id, c: r.c, t: r.t, imported: r.imported || 0, base: r.base || 0, n: r.n, title: r.title, tags: r.tags || [], ro: !!r.ro, loaded: false }));
     if (!S.notes.length) S.notes.push((await makeNote()) || newNote());
