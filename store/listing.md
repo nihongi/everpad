@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に、言語ごとに貼り付けます。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.53.3(「この版の新機能」は、この版の内容です。Store の更新を見送った版があるときは、次の更新の「この版の新機能」に、この版より後の変更をまとめて書きます)
+Store に出ている版: 0.54.0(「この版の新機能」は、この版の内容です。Store の更新を見送った版があるときは、次の更新の「この版の新機能」に、この版より後の変更をまとめて書きます)
 
 ---
 
@@ -33,6 +33,7 @@ EverPad は、直感的に使えて、すべてを記録するメモ帳です。
 ・Mermaid の書き方で、フローチャートやシーケンス図などの図を描けます。図エディタでは、ひな型から始めて、図を拡大・移動しながら書けます。  
 ・スクリーンショットの貼り付けや、ファイルのドラッグ&ドロップで、画像やファイルをメモに添付できます。  
 ・他のメモへのリンクを入れて、メモどうしをつなげられます。最近見たメモや、前に見たメモにもすぐ戻れます。  
+・よく使うメモはブックマークに入れて、フォルダに分けて整理できます。  
 ・検索と置換(大文字と小文字の区別、単語単位、正規表現)、行番号、カーソル行の強調、自動インデントに対応しています。  
 ・キーボードショートカットを、好きなキーに変えられます。  
 ・Web ページや Word・Excel などからコピーした文書は、見出し・太字・箇条書き・表・リンクなどの整形を保ったまま、Markdown にして貼り付けます。  
@@ -64,8 +65,10 @@ EverPad はオープンソース(MIT ライセンス)です。ソースコード
 
 ### この版の新機能(1,500 文字まで)
 
-・検索欄に検索語(タグ検索も)が入っているとき、ほかのアプリから戻ると、開いているメモのプレビューが、読んでいた場所から大きく飛んでいたのを直しました。
-・同じメモのままプレビューを表示し直すとき(検索語を変えたときや、保存先を共有しているほかの EverPad で書き換えたメモを読み直したとき)も、いちばん上に見えていた行を、そのままいちばん上に出すようにしました。
+・ブックマークを付けました。左側のサイドパネルに「全メモ」(メモの一覧と検索)と「ブックマーク」の2つのタブができ、題名の横の ☆(Ctrl+D)で、開いているメモをブックマークに入れられます。ブックマークをクリックするとそのメモが開きます。ブックマークはフォルダに分けられ、ドラッグで並べ替えられます。Ctrl+Shift+O(「表示」→「ブックマークを表示」)で「ブックマーク」タブに移ります。
+・ブックマークは保存先に保存するので、保存先を共有しているほかのパソコンでも、同じブックマークが出ます。
+・メモの一覧・検索結果・ブックマークで、行と行の間を少し詰めました。
+・左上の三本線ボタン(Ctrl+B)とメニューの名前を、「サイドパネルの表示を切り替え」にしました。
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
 
@@ -76,7 +79,7 @@ EverPad はオープンソース(MIT ライセンス)です。ソースコード
 5. すべてのメモから検索(履歴全体の検索や、フロントマターのタグでの検索も可能)
 6. 検索と置換(正規表現にも対応)
 7. 画像の貼り付けとファイルの添付。Web ページ・Word・Excel からコピーした文書は、整形を保って Markdown で貼り付け
-8. 他のメモへのリンクと、ブラウザからドロップしたページへのリンク
+8. 他のメモへのリンク、ブラウザからドロップしたページへのリンク、フォルダで整理できるブックマーク
 9. 印刷と、PDF・HTML・MHTML・AsciiDoc・Word・LaTeX への書き出し。--- で分けたスライドのスライドショーと、PowerPoint への書き出し
 10. 履歴と添付ファイルごと移せる EverPad アーカイブ
 11. メモは選んだフォルダに普通のファイルとして保存。テーマごとに保存先を切り替えられ、OneDrive などで複数のパソコンから共有もできます
@@ -133,6 +136,7 @@ WRITE
 • Draw flowcharts, sequence diagrams and other diagrams with Mermaid syntax. The diagram editor lets you start from a template and zoom and move the diagram as you write.  
 • Paste screenshots or drop files to attach images and files to a note.  
 • Link notes to each other, and go straight back to recently viewed notes or the previous note.  
+• Bookmark the notes you use often, and sort the bookmarks into folders.  
 • Find and replace (with case sensitivity, whole-word and regular-expression options), line numbers, current-line highlighting and automatic indentation.  
 • Change the keyboard shortcuts to the keys you like.  
 • Paste text copied from web pages, Word, Excel and more with its headings, bold, lists, tables and links kept, as Markdown.  
@@ -164,8 +168,10 @@ EverPad is open source (MIT License). The source code is at https://github.com/n
 
 ### What's new in this version (up to 1,500 characters)
 
-• While a search (including a tag search) was entered, switching to another app and back made the preview of the open note jump far from where you were reading. The preview now stays where it was.
-• When the preview is redrawn for the same note (for example when you change the search words, or when the note was changed in another EverPad that shares the data folder and is read again), the line at the top of the preview now stays at the top.
+• Bookmarks: the side panel on the left now has two tabs, Notes (the note list and search) and Bookmarks. Click ☆ next to the title (Ctrl+D) to bookmark the open note, and click a bookmark to open the note. Bookmarks can be sorted into folders and reordered by dragging. Ctrl+Shift+O (View → Show Bookmarks) moves to the Bookmarks tab.
+• Bookmarks are saved in the data folder, so other computers that share the data folder show the same bookmarks.
+• The notes in the note list, the search results and the bookmarks are shown a little closer together.
+• The menu button at the top left (Ctrl+B) and its menu item are now called "Toggle Side Panel".
 
 ### Product features (up to 20, up to 200 characters each)
 
@@ -176,7 +182,7 @@ EverPad is open source (MIT License). The source code is at https://github.com/n
 5. Search all notes, including their entire history, or by tags in front matter
 6. Find and replace, with regular expressions
 7. Paste images and attach files, and paste formatted text from web pages, Word and Excel as Markdown
-8. Links between notes, and links to web pages dropped from the browser
+8. Links between notes, links to web pages dropped from the browser, and bookmarks you can sort into folders
 9. Print and export to PDF, HTML, MHTML, AsciiDoc, Word and LaTeX; slides split with --- lines, shown as a slideshow or exported to PowerPoint
 10. EverPad archives that move a note with its history and attachments
 11. Notes saved as ordinary files in folders you choose: switch folders by theme, and share them between computers through OneDrive or similar
