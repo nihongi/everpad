@@ -106,7 +106,7 @@ Copyright (c) 2026 Nobuyoshi NIHONGI
 - プライバシーポリシーの URL: https://github.com/nihongi/everpad/blob/master/PRIVACY.md
 - Web サイト: https://github.com/nihongi/everpad/
 - サポートの連絡先: https://github.com/nihongi/everpad/issues
-- スクリーンショット: 1 枚以上が必要です(1366×768 以上を推奨)。Store には store/screenshots の ja-1〜ja-7 を、この順で載せています(プレビュー、履歴、履歴すべてからの検索、数式エディタ、図エディタ、ダークモードの「テキスト」表示、キーボードショートカット)。
+- スクリーンショット: 1 枚以上が必要です(1366×768 以上を推奨)。Store には store/screenshots の ja-1〜ja-7 を、この順で載せています(プレビュー、履歴、履歴すべてからの検索、数式エディタ、図エディタ、ダークモードの「テキスト」表示、ブックマーク)。
 
 ---
 
@@ -209,4 +209,4 @@ Copyright (c) 2026 Nobuyoshi NIHONGI
 - Privacy policy URL: https://github.com/nihongi/everpad/blob/master/PRIVACY.md
 - Website: https://github.com/nihongi/everpad/
 - Support contact info: https://github.com/nihongi/everpad/issues
-- Screenshots: at least one is required (1366×768 or larger is recommended). The Store shows en-1 to en-7 from store/screenshots, in this order (preview, history, search in the entire history, formula editor, diagram editor, Text view in dark mode, keyboard shortcuts).
+- Screenshots: at least one is required (1366×768 or larger is recommended). The Store shows en-1 to en-7 from store/screenshots, in this order (preview, history, search in the entire history, formula editor, diagram editor, Text view in dark mode, bookmarks).
