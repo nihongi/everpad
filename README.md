@@ -38,7 +38,7 @@ EverPad is a note-taking app for Windows. You write in plain text or Markdown, w
 <td width="50%"><img src="docs/images/en-history-search.png" alt="Searching all history for a word that was later deleted; colored bands on the time slider show the versions that contain it"><br>Search all history, including deleted text. Colored bands show when it was there</td>
 </tr>
 <tr>
-<td><img src="docs/images/en-slides.png" alt="A note shown as 16:9 slides in the preview"><br>Slides from a note split with <code>---</code> lines</td>
+<td><img src="docs/images/en-bookmarks.png" alt="The Bookmarks tab of the side panel, with bookmarks sorted into folders and a folder inside a folder"><br>Bookmarks sorted into folders</td>
 <td><img src="docs/images/en-dark.png" alt="The preview in dark mode"><br>Dark mode</td>
 </tr>
 </table>
@@ -697,7 +697,7 @@ EverPad は Windows 用のメモ帳です。テキストまたは Markdown で�
 <td width="50%"><img src="docs/images/ja-history-search.png" alt="あとで消した言葉を履歴すべてから検索し、その言葉がある版をタイムスライダーの色の帯で示している"><br>消した文字も含めて履歴すべてから検索。いつあったかを色の帯で示します</td>
 </tr>
 <tr>
-<td><img src="docs/images/ja-slides.png" alt="プレビューで 16:9 のスライドとして見せたメモ"><br><code>---</code> の行で分けたメモのスライド</td>
+<td><img src="docs/images/ja-bookmarks.png" alt="サイドパネルの「ブックマーク」タブ。ブックマークをフォルダに分け、フォルダの中にもフォルダがある"><br>フォルダに分けたブックマーク</td>
 <td><img src="docs/images/ja-dark.png" alt="ダークモードのプレビュー"><br>ダークモード</td>
 </tr>
 </table>

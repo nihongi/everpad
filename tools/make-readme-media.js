@@ -61,6 +61,7 @@ const T = {
       ['- [ ] 3つの長さ', '- [x] 3つの長さ']
     ],
     search: 'ストップウォッチ',
+    folders: ['実験', '会議', '暮らし'],
     others: [
       ['研究室ミーティングのスライド', '---\nmarp: true\n---\n\n# 振り子の周期\n\n研究室ミーティング・11月21日\n\n---\n\n## 結果\n\n- 周期は、糸の長さの平方根に比例する\n- 測った値と理論値の差は 1% 以内\n\n$$T = 2\\pi \\sqrt{\\frac{L}{g}}$$\n\n---\n\n## 次にやること\n\n| やること | 担当 |\n|---|---|\n| グラフにまとめる | A 班 |\n| 振れ幅を変えて測る | B 班 |\n'],
       ['週次ミーティング', '# 週次ミーティング\n\n- [x] 先週の結果を共有する\n- [ ] 次の実験の日程を決める\n\n> [!NOTE]\n> 次回は木曜日の 10 時から\n'],
@@ -114,6 +115,7 @@ const T = {
       ['- [ ] Measure three', '- [x] Measure three']
     ],
     search: 'stopwatch',
+    folders: ['Lab', 'Meetings', 'Personal'],
     others: [
       ['Lab meeting slides', '---\nmarp: true\n---\n\n# The period of a pendulum\n\nLab meeting, November 21\n\n---\n\n## Results\n\n- The period grows with the square root of the length\n- Measured and expected values differ by less than 1%\n\n$$T = 2\\pi \\sqrt{\\frac{L}{g}}$$\n\n---\n\n## Next steps\n\n| Task | Team |\n|---|---|\n| Plot the results | A |\n| Try larger swings | B |\n'],
       ['Weekly meeting', '# Weekly meeting\n\n- [x] Share last week\'s results\n- [ ] Pick a date for the next experiment\n\n> [!NOTE]\n> Next meeting: Thursday at 10:00\n'],
@@ -174,6 +176,13 @@ function makeNotes(dir, lang) {
   let t2 = at('2026-11-21T09:15:00');
   for (const [from, to] of t.edits) { text = text.replace(from, to); versions.push(text); times.push(t2); t2 += 140000; }
   writeNote(dir, '20261120-100200-pend', c, versions, times);
+  // ブックマーク(フォルダの中にフォルダもある形)。o0 スライド、o1 週次ミーティング、o2 買い物、o3 旅行、o4 アイデア
+  const [lab, mtg, home] = t.folders, o = i => ({ n: '202611' + String(14 + i).padStart(2, '0') + '-090000-o' + i + 'xx' });
+  fs.writeFileSync(path.join(dir, '.everpad-bookmarks.json'), JSON.stringify({ v: 1, items: [
+    { f: 'lab1', name: lab, items: [{ n: '20261120-100200-pend' }, o(0), { f: 'mtg1', name: mtg, items: [o(1)] }] },
+    { f: 'home', name: home, items: [o(3), o(2)] },
+    o(4)
+  ] }, null, 2));
   return versions.length;
 }
 
@@ -216,7 +225,6 @@ async function run(lang) {
     const open = async id => { await click(`#noteList .note[data-id="${id}"]`); await sleep(1200); };
     const mode = async m => { await click(`#tabs [data-mode="${m}"]`); await sleep(1500); };
     const PEND = '20261120-100200-pend';
-    const deck = (await R(`return [...document.querySelectorAll('#noteList .note')].map(x => x.dataset.id).find(id => id.endsWith('-o0xx'));`));
 
     /* 1. 履歴の再生の GIF */
     const GW = 1100, GH = 690;
@@ -271,14 +279,20 @@ async function run(lang) {
     await R(`const h = [...$('preview').querySelectorAll('h2')][1]; $('preview').scrollTop = h ? h.offsetTop - 16 : 0; return 1;`);
     await sleep(500);
     await shot(path.join(OUT, lang + '-preview.png'), SW);
-    // スライド
-    await open(deck);
-    await mode('preview');
-    await sleep(1500);
-    // 2枚目(箇条書きと数式)が見えるように
-    await R(`const s = $('preview').querySelectorAll('.slide')[1]; $('preview').scrollTop = s ? s.offsetTop - 24 : 0; return 1;`);
+    // ブックマーク: 「ブックマーク」タブで、フォルダを全部開く(開いているメモの行を選んだ状態にして、フォーカスの枠は出さない)
+    await R(`$('preview').scrollTop = 0; return 1;`);
+    await click('#sideTabs [data-pane="bm"]');
+    await sleep(600);
+    for (let i = 0; i < 5; i++) {
+      const n = await R(`const c = [...document.querySelectorAll('#bmTree li[aria-expanded="false"]')]; c.forEach(li => li.querySelector('.bm-row').click()); return c.length;`);
+      await sleep(400);
+      if (!n) break;
+    }
+    await R(`const cur = document.querySelector('#bmTree li.cur > .bm-row'); if (cur) cur.click(); document.activeElement.blur(); return 1;`);
     await sleep(500);
-    await shot(path.join(OUT, lang + '-slides.png'), SW);
+    await shot(path.join(OUT, lang + '-bookmarks.png'), SW);
+    await click('#sideTabs [data-pane="notes"]');
+    await sleep(500);
     // ダークモード(プレビュー)
     await ev(`${E}.nativeTheme.themeSource = 'dark'`);
     await open(PEND);
