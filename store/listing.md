@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に、言語ごとに貼り付けます。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.54.0(「この版の新機能」は、この版の内容です。Store の更新を見送った版があるときは、次の更新の「この版の新機能」に、この版より後の変更をまとめて書きます)
+Store に出ている版: 0.55.0(「この版の新機能」は、この版の内容です。Store の更新を見送った版があるときは、次の更新の「この版の新機能」に、この版より後の変更をまとめて書きます)
 
 ---
 
@@ -34,6 +34,7 @@ EverPad は、直感的に使えて、すべてを記録するメモ帳です。
 ・スクリーンショットの貼り付けや、ファイルのドラッグ&ドロップで、画像やファイルをメモに添付できます。  
 ・他のメモへのリンクを入れて、メモどうしをつなげられます。最近見たメモや、前に見たメモにもすぐ戻れます。  
 ・よく使うメモはブックマークに入れて、フォルダに分けて整理できます。  
+・メモの一覧は、更新日時・作成日時・名前・文字数・版数で並べ替えられます。  
 ・検索と置換(大文字と小文字の区別、単語単位、正規表現)、行番号、カーソル行の強調、自動インデントに対応しています。  
 ・キーボードショートカットを、好きなキーに変えられます。  
 ・Web ページや Word・Excel などからコピーした文書は、見出し・太字・箇条書き・表・リンクなどの整形を保ったまま、Markdown にして貼り付けます。  
@@ -65,10 +66,10 @@ EverPad はオープンソース(MIT ライセンス)です。ソースコード
 
 ### この版の新機能(1,500 文字まで)
 
-・ブックマークを付けました。左側のサイドパネルに「全メモ」(メモの一覧と検索)と「ブックマーク」の2つのタブができ、題名の横の ☆(Ctrl+D)で、開いているメモをブックマークに入れられます。ブックマークをクリックするとそのメモが開きます。ブックマークはフォルダに分けられ、ドラッグで並べ替えられます。Ctrl+Shift+O(「表示」→「ブックマークを表示」)で「ブックマーク」タブに移ります。
-・ブックマークは保存先に保存するので、保存先を共有しているほかのパソコンでも、同じブックマークが出ます。
-・メモの一覧・検索結果・ブックマークで、行と行の間を少し詰めました。
-・左上の三本線ボタン(Ctrl+B)とメニューの名前を、「サイドパネルの表示を切り替え」にしました。
+・メモの一覧を並べ替えられるようにしました。「全メモ」タブのメモの一覧を、更新日時・作成日時・名前・文字数・版数で並べ替え、「逆順」で逆にできます。「表示」→「並べ替え」を選ぶか、一覧の空いた所を右クリックします。今の並びは一覧の上に出て、押すと並べ替えを変えられます。検索の結果も同じ並びになります。
+・作成日時で並べたときは作成日時を、文字数で並べたときは版数の代わりに文字数を、一覧に出します。名前の数字は数として比べ(「第2回」は「第10回」より前)、題名の無いメモは最後になります。
+・検索の範囲のボタンの名前を「今の版から検索」「履歴から検索」に、検索欄の名前を「全メモの検索」にしました。ボタンの下にいつも出ていた説明は、ツールチップにしました。
+・メモが多いときのメモの一覧を、ずっと速くしました。メモが5,000件あっても、文字を打ったときや、ほかのメモを開いたときに、画面が止まりません。
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
 
@@ -137,6 +138,7 @@ WRITE
 • Paste screenshots or drop files to attach images and files to a note.  
 • Link notes to each other, and go straight back to recently viewed notes or the previous note.  
 • Bookmark the notes you use often, and sort the bookmarks into folders.  
+• Sort the note list by last modified, date created, name, characters or versions.  
 • Find and replace (with case sensitivity, whole-word and regular-expression options), line numbers, current-line highlighting and automatic indentation.  
 • Change the keyboard shortcuts to the keys you like.  
 • Paste text copied from web pages, Word, Excel and more with its headings, bold, lists, tables and links kept, as Markdown.  
@@ -168,10 +170,10 @@ EverPad is open source (MIT License). The source code is at https://github.com/n
 
 ### What's new in this version (up to 1,500 characters)
 
-• Bookmarks: the side panel on the left now has two tabs, Notes (the note list and search) and Bookmarks. Click ☆ next to the title (Ctrl+D) to bookmark the open note, and click a bookmark to open the note. Bookmarks can be sorted into folders and reordered by dragging. Ctrl+Shift+O (View → Show Bookmarks) moves to the Bookmarks tab.
-• Bookmarks are saved in the data folder, so other computers that share the data folder show the same bookmarks.
-• The notes in the note list, the search results and the bookmarks are shown a little closer together.
-• The menu button at the top left (Ctrl+B) and its menu item are now called "Toggle Side Panel".
+• Sort the note list: the note list in the Notes tab can now be sorted by Last Modified, Date Created, Name, Characters or Versions, and Reverse Order reverses it. Choose View → Sort Notes, or right-click the empty space in the note list. The current order is shown above the list; click it to change the order. Search results follow the same order.
+• Sorted by date created, the list shows when each note was created; sorted by characters, it shows the number of characters instead of the number of versions. Names are compared with numbers as numbers ("Part 2" comes before "Part 10"), and notes without a title come last.
+• The search scope buttons are now called "Search latest" and "Search history". The explanation that was always shown under them is now a tooltip.
+• The note list is much faster with many notes: with 5,000 notes, typing and opening another note no longer make the window pause.
 
 ### Product features (up to 20, up to 200 characters each)
 
