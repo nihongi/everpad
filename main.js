@@ -622,6 +622,20 @@ ipcMain.handle('bm:menu', (e, st) => {
     popupAt(tpl, st.x, st.y, ref, resolve);
   });
 });
+/* 「全メモ」の一覧の並べ替えの項目(「表示」→「並べ替え」と、一覧の空いた所の右クリックで同じもの)。
+   選ぶと pick('sort:<項目>') か pick('sort:rev') を呼ぶ。今の並べ替えは ui.sort / ui.sortRev(画面側が覚えて送ってくる) */
+const SORT_LABELS = { updated: 'srtUpdated', created: 'srtCreated', name: 'srtName', len: 'srtLen', versions: 'srtVersions' };
+function sortItems(pick) {
+  return SORT_KEYS.map(k => ({ label: T(SORT_LABELS[k]), type: 'radio', checked: ui.sort === k, click: () => pick('sort:' + k) }))
+    .concat([{ type: 'separator' }, { label: T('srtRev'), type: 'checkbox', checked: ui.sortRev, click: () => pick('sort:rev') }]);
+}
+ipcMain.handle('list:sortMenu', (e, x, y) => {
+  if (!fromOurWindow(e)) return null;
+  return new Promise(resolve => {
+    const ref = { chosen: false };
+    popupAt(sortItems(key => { ref.chosen = true; resolve(key); }), x, y, ref, resolve);
+  });
+});
 /* 題名の横の ★ を押したとき(もうブックマークに入っているメモ): 入れるフォルダを選び直すか、外す。
    st: { folders: [{ id, name, depth }], cur(今のフォルダの ID。いちばん上なら ''), x, y }。'remove' か 'move:<ID>'('move:' はいちばん上)を返す */
 ipcMain.handle('bm:starMenu', (e, st) => {
@@ -808,11 +822,13 @@ ipcMain.handle('history:prune', async (e, id, k, n, title) => {
    back: 「前に見たメモに戻る」で戻れるメモがあるか、hist: 履歴の表示か(古い履歴の削除は履歴の表示だけ)、
    base: いま見ている表示(edit / preview。履歴の表示の中ではその元の表示。「表示」→「編集」「プレビュー」は、いま見ていないほうだけ押せる)、
    ro: 今のメモを変えられないか(メモの読み取り専用か、保存先を読み取り専用で開いている。書式・リンクの挿入・添付・古い履歴の削除を押せなくする)、
-   noteRo: 今のメモ自体が読み取り専用か(「読み取り専用」のチェック)。押せない項目はキー操作も効かない */
-let ui = { edit: true, fmt: true, lines: true, back: false, hist: false, base: 'edit', ro: false, noteRo: false, bm: false };
+   noteRo: 今のメモ自体が読み取り専用か(「読み取り専用」のチェック)。押せない項目はキー操作も効かない。
+   bm: 今のメモがブックマークに入っているか、sort / sortRev: 「全メモ」の一覧の並べ替え(SORT_KEYS のどれか)と逆順か */
+const SORT_KEYS = ['updated', 'created', 'name', 'len', 'versions'];
+let ui = { edit: true, fmt: true, lines: true, back: false, hist: false, base: 'edit', ro: false, noteRo: false, bm: false, sort: 'updated', sortRev: false };
 ipcMain.on('ui:state', (e, st) => {
   if (!fromOurWindow(e) || !st) return;
-  const next = { edit: !!st.edit, fmt: !!st.fmt, lines: !!st.lines, back: !!st.back, hist: !!st.hist, base: st.base === 'preview' ? 'preview' : 'edit', ro: !!st.ro, noteRo: !!st.noteRo, bm: !!st.bm };
+  const next = { edit: !!st.edit, fmt: !!st.fmt, lines: !!st.lines, back: !!st.back, hist: !!st.hist, base: st.base === 'preview' ? 'preview' : 'edit', ro: !!st.ro, noteRo: !!st.noteRo, bm: !!st.bm, sort: SORT_KEYS.includes(st.sort) ? st.sort : 'updated', sortRev: !!st.sortRev };
   if (Object.keys(next).every(k => next[k] === ui[k])) return;
   ui = next;
   buildMenu();
@@ -1633,6 +1649,7 @@ function buildMenu() {
         { label: T('mShow'), accelerator: A('show'), click: () => send('show') },
         { label: T('mSide'), accelerator: A('side'), click: () => send('side') },
         { label: T('mBookmarks'), accelerator: A('bookmarks'), click: () => send('bookmarks') },
+        { label: T('mSort'), submenu: sortItems(k => send(k)) },
         { label: T('mLines'), accelerator: A('lines'), enabled: ui.lines, click: () => send('lines') },
         { type: 'separator' },
         roleItem(KM, 'zoomIn', T('mZoomIn')),

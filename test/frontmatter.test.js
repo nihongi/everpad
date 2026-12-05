@@ -208,7 +208,7 @@ test('画面: メニュー・検索・プレビュー・文言がつながって
   // 検索: タグで絞り、タグだけなら索引のタグから(ファイルを読まない)
   assert.match(app, /const raw = \$\('q'\)\.value, q = raw\.trim\(\);/);
   assert.match(app, /const pq = parseQuery\(raw, true\);/);
-  assert.match(app, /const tagged = hasTagQuery\(pq\);\n\s+const notes = tagged \? sorted\(\)\.filter\(n => tagFilter\(n\.tags, pq\)\) : sorted\(\);/);
+  assert.match(app, /const tagged = hasTagQuery\(pq\);\n\s+const notes = tagged \? listSorted\(\)\.filter\(n => tagFilter\(n\.tags, pq\)\) : listSorted\(\);/);
   assert.match(app, /if \(tagged && !pq\.text\) \{ paintTagResults\(q, pq, notes\); refreshView\(\); return; \}/);
   assert.match(app, /searchHistory\(objs, pq\.text, 10\) : searchLatest\(objs, pq\.text\)/);
   // 履歴の変更箇所の表示の色付けも、フロントマターのキーの名前には付けない

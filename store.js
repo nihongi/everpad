@@ -38,6 +38,8 @@ function attachmentId(name, buf) {
 const validId = id => typeof id === 'string' && ID_RE.test(id);
 /* 索引にタグ(フロントマターの tags)を持つ。無いメモには項目を作らない(索引を小さく保つ) */
 function setTags(e, text) { const t = core.tagsOf(text); if (t.length) e.tags = t; else delete e.tags; }
+/* 本文の文字数(改行を含まない。ステータスバーの「全体: N文字」と同じ数え方)。一覧の「文字数」の並べ替えに使う */
+function charLen(text) { let c = 0; for (const ch of text) if (ch.charCodeAt(0) !== 10) c++; return c; }
 const validOp = o =>
   Array.isArray(o) && o.length === 4 &&
   Number.isInteger(o[0]) && o[0] >= 0 &&
@@ -153,7 +155,7 @@ class Store {
     if (fs.existsSync(f)) return false;
     fs.writeFileSync(f, JSON.stringify({ v: 1, id: id, c: c }) + '\n', { flag: 'wx' });
     this._track(id, true);
-    if (this._idx) { const st = this._stat(id); if (st) { this._idx[id] = { c: c, t: c, n: 0, title: core.titleOf(''), size: st.size, mtime: st.mtime }; this._dirty(); } }
+    if (this._idx) { const st = this._stat(id); if (st) { this._idx[id] = { c: c, t: c, n: 0, title: core.titleOf(''), len: 0, size: st.size, mtime: st.mtime }; this._dirty(); } }
     return true;
   }
 
@@ -187,7 +189,7 @@ class Store {
       fs.writeFileSync(f, text);
     }
     const e = this._entry(id);
-    if (e) { e.title = core.titleOf(text); setTags(e, text); this._dirty(); }
+    if (e) { e.title = core.titleOf(text); e.len = charLen(text); setTags(e, text); this._dirty(); }
     return true;
   }
 
@@ -438,12 +440,16 @@ class Store {
         const text = wireText(note.ops);
         st = this._stat(id) || st;               // 壊れた行を直した場合は、直した後のファイルで記録する
         // 並びの時刻は、最後に編集した時刻と取り込んだ時刻の新しいほう(取り込んだメモを一覧の上に出す)
-        e = idx[id] = { c: note.c, t: Math.max(note.ops.length ? note.ops[note.ops.length - 1][3] : note.c, note.imported || 0), imported: note.imported || 0, base: note.base, n: note.base + note.ops.length, title: core.titleOf(text), ro: note.ro, size: st.size, mtime: st.mtime };
+        e = idx[id] = { c: note.c, t: Math.max(note.ops.length ? note.ops[note.ops.length - 1][3] : note.c, note.imported || 0), imported: note.imported || 0, base: note.base, n: note.base + note.ops.length, title: core.titleOf(text), len: charLen(text), ro: note.ro, size: st.size, mtime: st.mtime };
         setTags(e, text);
+        this._dirty();
+      } else if (typeof e.len !== 'number') {
+        // 文字数を持たない索引(0.54 まで)は、そのメモの本文(.md)だけを読んで足す(履歴は読み直さない)
+        e.len = charLen(this.readLatest(id) || '');
         this._dirty();
       }
       seen.add(id);
-      out.push({ id: id, c: e.c, t: e.t, imported: e.imported || 0, base: e.base || 0, n: e.n, title: e.title, tags: e.tags || [], ro: !!e.ro });
+      out.push({ id: id, c: e.c, t: e.t, imported: e.imported || 0, base: e.base || 0, n: e.n, title: e.title, len: e.len || 0, tags: e.tags || [], ro: !!e.ro });
     }
     for (const id of Object.keys(idx)) if (!seen.has(id)) { delete idx[id]; this._dirty(); }
     out.sort((a, b) => a.c - b.c);

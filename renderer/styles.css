@@ -102,7 +102,11 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .brand .logo { width: 30px; height: 30px; align-self: center; }
 .brand .mark { font-family: var(--serif); font-weight: 700; font-size: 22px; letter-spacing: .04em; }
 .brand .tag { font-size: 12px; color: var(--fg-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; letter-spacing: .08em; }
-#noteList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; flex: 1; min-height: 0; }
+#noteList { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; min-height: 0; }
+/* メモが多いと、1行を書き換えただけで全部の行の配置を計算し直して止まるので、画面の外の行は計算と描画を省く(高さは前に描いたときのもの)。
+   一覧は flex にしない(flex だと、1行が変わっても全部の行を並べ直す) */
+#noteList > li { content-visibility: auto; contain-intrinsic-size: auto 58px; }
+#noteList > li + li { margin-top: 2px; }
 .note { display: block; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 6.5px 12px; cursor: pointer; min-width: 0; }
 .note:hover { background: var(--surface-2); }
 .note[aria-current="true"] { background: var(--accent-soft); }
@@ -118,6 +122,10 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .sidetabs button { flex: 1; }
 .side-pane { display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; min-width: 0; }
 .side-pane[hidden] { display: none; }
+/* 一覧の上の今の並び。押すと並べ替えのメニュー */
+.list-sort { align-self: flex-start; display: inline-flex; align-items: center; gap: 2px; margin: -8px 0 -6px; padding: 1px 2px 1px 4px; border: 0; border-radius: 4px; background: transparent; color: var(--fg-2); font-size: 12.5px; cursor: pointer; }
+.list-sort:hover { background: var(--surface-2); color: var(--fg); }
+.list-sort svg { width: 14px; height: 14px; flex: none; fill: currentColor; }
 /* ブックマーク: フォルダは --lv(深さ)だけ字下げする。ドロップする場所は、行の上下の線(前・後ろ)か行の枠(フォルダの中) */
 .bm-tools { display: flex; flex-wrap: wrap; gap: 6px; }
 .bm-tools .btn { padding: 4px 10px; font-size: 13px; }
@@ -165,7 +173,6 @@ button, select, textarea, input { font: inherit; color: inherit; }
 #qClear:hover { background: var(--surface-2); }
 .search .seg { display: flex; }
 .search .seg button { flex: 1; padding-inline: 6px; }
-.hint { margin: 0; font-size: 12.5px; color: var(--fg-2); line-height: 1.5; }
 .results { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .rhead { margin: 0; font-size: 13px; color: var(--fg-2); line-height: 1.5; overflow-wrap: anywhere; }
 #resList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }

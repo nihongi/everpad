@@ -76,8 +76,11 @@
     n.n = baseOf(n) + n.ops.length;
     n.t = Math.max(n.ops.length ? n.ops[n.ops.length - 1].t : n.c, n.imported || 0);   // インポートしたメモは一覧の上に出す
     n.title = titleOf(n.text);
+    n.len = charLen(n.text);
     n.tags = tagsOf(n.text);
   }
+  // 本文の文字数(改行を含まない。ステータスバーの「全体: N文字」・store.js の索引と同じ数え方)
+  function charLen(text) { let c = 0; for (const ch of text) if (ch.charCodeAt(0) !== 10) c++; return c; }
   function unload(n) { delete n.ops; delete n.text; delete n._cp; n.loaded = false; }
   function evictOld() {
     // 書き込み待ちのメモや、書き込みに失敗しているときは手放さない(手元にしかない編集を失わないため)
@@ -196,22 +199,82 @@
     if (listTimer) return;
     listTimer = setTimeout(() => { listTimer = null; renderList(); }, 250);
   }
+  /* ---------- 「全メモ」の一覧の並べ替え ----------
+     項目は更新日時・作成日時・名前・文字数・版数。項目ごとによく使う向きがあり(日時は新しい順、名前はあいうえお順、
+     文字数と版数は多い順)、「逆順」で逆にする。選んだ並べ替えはパソコンごとに覚える(localStorage)。
+     並べ替えに合わせるのは一覧と検索の結果だけ。削除したあとや起動したときに開くメモは、今までどおり更新日時で決める(sorted())。
+     一覧は打つたびに描き直すので、並べ直すのは並べる値が変わったときだけにし、行は作り直さずに中身と順番だけを直す */
+  const SORT_KEYS = ['updated', 'created', 'name', 'len', 'versions'];
+  const SORT_SHORT = { updated: 'srkUpdated', created: 'srkCreated', name: 'srkName', len: 'srkLen', versions: 'srkVersions' };
+  // 今の並びの表示の後ろの下向きの三角(ブックマークのフォルダを開いたときの三角と同じ形・大きさ)
+  const SORT_TW_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5 8 12l5.5-7z"/></svg>';
+  let listSort = { key: 'updated', rev: false };
+  try { const v = JSON.parse(localStorage.getItem('everpad:listSort') || 'null'); if (v && SORT_KEYS.includes(v.key)) listSort = { key: v.key, rev: !!v.rev }; } catch (e) { /* 無くても動く */ }
+  const nameCollator = new Intl.Collator(LANG === 'en' ? 'en' : 'ja', { numeric: true, sensitivity: 'base' });
+  // 並べる値。題名の無いメモは、名前の順ではいつも最後にする
+  const sortValue = (n, k) => (k === 'updated' ? n.t : k === 'created' ? n.c : k === 'len' ? (n.len || 0) : k === 'versions' ? (n.n || 0) : (n.title || ''));
+  let listCache = null;   // { key, rev, vals: Map(メモ → 並べたときの値), order }
+  function listSorted() {
+    const k = listSort.key, rev = listSort.rev, c = listCache;
+    if (c && c.key === k && c.rev === rev && c.order.length === S.notes.length && S.notes.every(n => c.vals.has(n) && c.vals.get(n) === sortValue(n, k))) return c.order;
+    const vals = new Map(S.notes.map(n => [n, sortValue(n, k)]));
+    const dir = rev ? -1 : 1;
+    let cmp;
+    if (k === 'name') cmp = (a, b) => { const x = vals.get(a), y = vals.get(b); if (!x !== !y) return x ? -1 : 1; return dir * nameCollator.compare(x, y); };
+    else cmp = (a, b) => dir * (vals.get(b) - vals.get(a));
+    // 同じ値のときは、更新日時の新しい順
+    const order = S.notes.slice().sort((a, b) => cmp(a, b) || b.t - a.t || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    listCache = { key: k, rev: rev, vals: vals, order: order };
+    return order;
+  }
+  function setListSort(what) {
+    if (what === 'rev') listSort = { key: listSort.key, rev: !listSort.rev };
+    else if (SORT_KEYS.includes(what)) listSort = { key: what, rev: listSort.rev && what === listSort.key };
+    else return;
+    try { localStorage.setItem('everpad:listSort', JSON.stringify(listSort)); } catch (e) { /* 覚えられなくても動く */ }
+    renderList();
+    sendUiState();
+    if (S.q) runSearch({ view: false });   // 検索の結果も並べ直す
+  }
+  // 一覧の1行の中身。日時は、作成日時で並べているときは作成日時、ほかは更新日時。文字数で並べているときは版数の代わりに文字数
+  function rowHtml(n) {
+    const k = listSort.key;
+    return '<span class="nt">' + (n.ro ? LOCK_ICON : '') + esc(shownTitle(n.title)) + '</span><span class="nm">' + fmtShort(k === 'created' ? n.c : n.t) + T('sep') +
+      (k === 'len' ? T('lenChars', { n: n.len || 0 }) : T('versions', { n: n.n })) + '</span>';
+  }
+  const rowEls = new Map();   // メモの ID → 一覧の行(li)
+  let rowOrder = [];
   function renderList() {
     clearTimeout(listTimer); listTimer = null;
     const ul = $('noteList');
-    ul.innerHTML = '';
-    for (const n of sorted()) {
-      const li = document.createElement('li');
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'note';
-      b.dataset.id = n.id;
-      if (n.id === S.active) b.setAttribute('aria-current', 'true');
-      b.innerHTML = '<span class="nt">' + (n.ro ? LOCK_ICON : '') + esc(shownTitle(n.title)) + '</span><span class="nm">' + fmtShort(n.t) + T('sep') + T('versions', { n: n.n }) + '</span>';
-      b.addEventListener('click', () => { select(n.id); closeSide(); });
-      li.appendChild(b);
-      ul.appendChild(li);
-    }
+    const order = listSorted();
+    let same = order.length === rowOrder.length && ul.childElementCount === order.length;
+    const seen = new Set();
+    order.forEach((n, i) => {
+      let li = rowEls.get(n.id);
+      if (!li) {
+        li = document.createElement('li');
+        const nb = document.createElement('button');
+        nb.type = 'button';
+        nb.className = 'note';
+        nb.dataset.id = n.id;
+        li.appendChild(nb);
+        rowEls.set(n.id, li);
+      }
+      const b = li.firstChild, html = rowHtml(n);
+      if (b._html !== html) { b.innerHTML = html; b._html = html; }
+      if (n.id === S.active) { if (b.getAttribute('aria-current') !== 'true') b.setAttribute('aria-current', 'true'); }
+      else if (b.hasAttribute('aria-current')) b.removeAttribute('aria-current');
+      if (same && rowOrder[i] !== n.id) same = false;
+      seen.add(n.id);
+    });
+    for (const [id, li] of rowEls) if (!seen.has(id)) { li.remove(); rowEls.delete(id); }
+    if (!same) { const frag = document.createDocumentFragment(); for (const n of order) frag.appendChild(rowEls.get(n.id)); ul.appendChild(frag); }
+    rowOrder = order.map(n => n.id);
+    // 一覧の上に今の並びを出す(押すと並べ替えのメニュー)
+    const lab = $('listSort');
+    lab.textContent = T('sortLabel', { k: T(SORT_SHORT[listSort.key]), rev: listSort.rev });
+    lab.insertAdjacentHTML('beforeend', SORT_TW_SVG);
     if (typeof bmSync === 'function') bmSync();   // ブックマークの題名・開いているメモ・★ も合わせる
   }
   function updateTitle() { retitleRecent(cur()); const t = shownTitle(titleOf(cur().text)); $('docTitle').textContent = t; document.title = t + ' - EverPad'; }
@@ -667,7 +730,7 @@
     // 行番号が出るのは、編集画面と、編集から入った履歴の表示(変更箇所の表示)だけ
     const lines = S.mode === 'edit' || (S.mode === 'history' && S.hbase === 'edit');
     $('lnBtn').disabled = !lines;   // 右下の「行番号」ボタンも、メニューと同じく行番号が出る表示でだけ押せる
-    api.setUiState({ edit: S.mode === 'edit', fmt: S.mode === 'edit' || pe.kind === 'block', lines: lines, back: back, hist: S.mode === 'history', base: S.hbase, ro: isRO(cur()), noteRo: !!(cur() && cur().ro), bm: !!(S.bmReady && S.active && BmTree.hasNote(S.bm, S.active)) });
+    api.setUiState({ edit: S.mode === 'edit', fmt: S.mode === 'edit' || pe.kind === 'block', lines: lines, back: back, hist: S.mode === 'history', base: S.hbase, ro: isRO(cur()), noteRo: !!(cur() && cur().ro), bm: !!(S.bmReady && S.active && BmTree.hasNote(S.bm, S.active)), sort: listSort.key, sortRev: listSort.rev });
   }
   /* ---------- 「編集」と「プレビュー」を切り替えたときの位置合わせ ----------
      切り替える前の表示で基準の場所(元の文の行と、画面の上からの高さ)を決め、切り替えたあとの表示で、その行を同じ高さに出して一瞬光らせる。
@@ -1342,9 +1405,10 @@
   }
 
   const HINTS = { latest: T('hintLatest'), history: T('hintHistory') };
+  /* 検索の範囲の説明は、いつも出しておかずにツールチップにする(検索欄は今の範囲の説明、範囲のボタンはそれぞれの説明) */
   function updateHint() {
-    $('hint').textContent = HINTS[S.scope];
-    document.querySelectorAll('#scopeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === S.scope)));
+    $('q').title = HINTS[S.scope];
+    document.querySelectorAll('#scopeSeg button').forEach(b => { b.title = HINTS[b.dataset.scope]; b.setAttribute('aria-pressed', String(b.dataset.scope === S.scope)); });
   }
 
   /* 検索は100件(履歴まで探すときは20件)ずつに分けて進め、途中で検索語が変わったら打ち切る。
@@ -1452,7 +1516,7 @@
 
     // tag:名前 があれば、そのタグをすべて持つメモだけを探す(tag: だけならタグを持つメモ、打っている途中ならその文字で始まるタグ)
     const tagged = hasTagQuery(pq);
-    const notes = tagged ? sorted().filter(n => tagFilter(n.tags, pq)) : sorted();
+    const notes = tagged ? listSorted().filter(n => tagFilter(n.tags, pq)) : listSorted();
     if (tagged && !pq.text) { paintTagResults(q, pq, notes); refreshView(); return; }
     const hist = S.scope === 'history';
     const CH = hist ? 20 : 100;
@@ -4198,6 +4262,7 @@
     else if (name === 'search') { showSide(); setSideTab('notes', true); $('q').focus(); $('q').select(); }
     else if (name === 'bookmark') bmStar();
     else if (name === 'bookmarks') bmShowPane();
+    else if (name.startsWith('sort:')) setListSort(name.slice(5));
     else if (name === 'mode:history') toggleHistory();
     else if (name === 'prune') pruneHistory();
     else if (name.indexOf('fmt:') === 0) applyFormat(name.slice(4));
@@ -4542,6 +4607,15 @@
     const body = el('div'); body.append(t, linkRow);
     openModal(T('propTitle'), body);
   }
+
+  $('noteList').addEventListener('click', e => { const b = e.target.closest('.note[data-id]'); if (!b) return; select(b.dataset.id); closeSide(); });
+  async function sortMenu(x, y) {
+    let k = null;
+    try { k = await api.listSortMenu(x, y); } catch (err) { k = null; }
+    if (k && k.startsWith('sort:')) setListSort(k.slice(5));
+  }
+  $('noteList').addEventListener('contextmenu', e => { if (e.target.closest('.note[data-id]')) return; e.preventDefault(); sortMenu(e.clientX, e.clientY); });
+  $('listSort').addEventListener('click', () => { const r = $('listSort').getBoundingClientRect(); sortMenu(r.left, r.bottom); });
 
   /* ---------- 左の一覧(と検索結果)の右クリックメニュー ----------
      今開いているメモとは関係なく、右クリックしたメモに対して操作する。メニューを開いている間は、その行に枠を付ける。
@@ -5575,9 +5649,9 @@
     // 増えたメモと、開いていないメモの一覧用の情報
     for (const r of data.notes) {
       const n = S.notes.find(x => x.id === r.id);
-      const meta = { c: r.c, t: r.t, imported: r.imported || 0, base: r.base || 0, n: r.n, title: r.title, tags: r.tags || [], ro: !!r.ro };
+      const meta = { c: r.c, t: r.t, imported: r.imported || 0, base: r.base || 0, n: r.n, title: r.title, len: r.len || 0, tags: r.tags || [], ro: !!r.ro };
       if (!n) { S.notes.push(Object.assign({ id: r.id, loaded: false }, meta)); listChanged = true; }
-      else if (!n.loaded && !n.loading && (n.t !== meta.t || n.n !== meta.n || n.title !== meta.title || n.ro !== meta.ro)) { Object.assign(n, meta); listChanged = true; }
+      else if (!n.loaded && !n.loading && (n.t !== meta.t || n.n !== meta.n || n.title !== meta.title || n.len !== meta.len || n.ro !== meta.ro)) { Object.assign(n, meta); listChanged = true; }
     }
     // 開いているメモのうち、ほかから書き換えられたもの
     for (const id of Object.keys(changed)) {
@@ -5760,7 +5834,7 @@
     loadPos();
     await bmInit();   // ブックマークと、左の欄のタブ(メモを開く前に。一覧を作るときに ★ も合わせる)
     // 起動時は一覧用の情報だけ受け取る。履歴を含む中身は、開いたメモの分だけ読む
-    S.notes = data.notes.map(r => ({ id: r.id, c: r.c, t: r.t, imported: r.imported || 0, base: r.base || 0, n: r.n, title: r.title, tags: r.tags || [], ro: !!r.ro, loaded: false }));
+    S.notes = data.notes.map(r => ({ id: r.id, c: r.c, t: r.t, imported: r.imported || 0, base: r.base || 0, n: r.n, title: r.title, len: r.len || 0, tags: r.tags || [], ro: !!r.ro, loaded: false }));
     if (!S.notes.length) S.notes.push((await makeNote()) || newNote());
     let last = null;
     try { last = localStorage.getItem('everpad:active:' + S.dir) || localStorage.getItem('everpad:active'); } catch (e) { /* 無くても動く */ }

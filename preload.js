@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('memoApi', {
   bmLoad: () => ipcRenderer.invoke('bm:load'),
   bmSave: data => ipcRenderer.invoke('bm:save', data),
   bmMenu: st => ipcRenderer.invoke('bm:menu', st),
+  listSortMenu: (x, y) => ipcRenderer.invoke('list:sortMenu', x, y),
   bmStarMenu: st => ipcRenderer.invoke('bm:starMenu', st),
   bmConfirmDelete: (name, notes, folders) => ipcRenderer.invoke('bm:confirmDelete', name, notes, folders),
   setReadOnly: (id, on) => ipcRenderer.invoke('memo:setReadOnly', id, on),

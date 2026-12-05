@@ -145,7 +145,7 @@ test('ブックマーク: main.js(読む・書く・メニュー)と preload の
   // メニューバー: 「ファイル」に追加(入っていれば「…のブックマーク…」)、「表示」に「ブックマークを表示」
   assert.match(main, /\{ id: 'bookmark', label: T\(ui\.bm \? 'mBmEdit' : 'mBmAdd'\), accelerator: A\('bookmark'\), enabled: dirSt\.mode !== 'ro', click: \(\) => send\('bookmark'\) \},/);
   assert.match(main, /\{ label: T\('mBookmarks'\), accelerator: A\('bookmarks'\), click: \(\) => send\('bookmarks'\) \},/);
-  assert.match(main, /noteRo: !!st\.noteRo, bm: !!st\.bm \};/);
+  assert.match(main, /noteRo: !!st\.noteRo, bm: !!st\.bm, sort: /);
   for (const k of ['bmLoad', 'bmSave', 'bmMenu', 'bmStarMenu', 'bmConfirmDelete']) assert.ok(pre.includes(k + ':'), k);
   assert.match(pre, /noteMenu: \(title, ro, bm\) => ipcRenderer\.invoke\('note:menu', title, ro, bm\),/);
 });

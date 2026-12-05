@@ -68,10 +68,10 @@ The installer can be shown in English or Japanese, and offers a check box (off b
 
 #### Portable version
 
-The portable executable (`EverPad 0.54.0.exe`) keeps everything in an `EverPad Data` folder next to itself, so you can carry it on a USB drive:
+The portable executable (`EverPad 0.55.0.exe`) keeps everything in an `EverPad Data` folder next to itself, so you can carry it on a USB drive:
 
 ```
-EverPad 0.54.0.exe
+EverPad 0.55.0.exe
 EverPad Data\
   settings\   settings, recently viewed notes, caches
   notes\      the data folder (default)
@@ -164,7 +164,7 @@ On macOS, Ctrl becomes ⌘, and some keys are different (see "macOS and Linux (u
 
 **Search and replace**
 
-- Search can target Latest version or All history. The latest-version search lists each note once, with the text around the first match and the number of matches; clicking it opens the note with the first match selected and the find bar open with the same text, so Enter / F3 moves to the next match. In the preview, the note opens in the preview, scrolled to that match. The history search finds every place where the text was ever written, including text that has since been deleted, one result per place. Neither search matches the key names of the front matter (such as `tags:` and `title:`) or its `---` lines, but both find its values, such as the title and the tag names.
+- Choose Search latest (the latest version of each note) or Search history (all history, including deleted text). Search latest lists each note once, with the text around the first match and the number of matches; clicking it opens the note with the first match selected and the find bar open with the same text, so Enter / F3 moves to the next match. In the preview, the note opens in the preview, scrolled to that match. The history search finds every place where the text was ever written, including text that has since been deleted, one result per place. Neither search matches the key names of the front matter (such as `tags:` and `title:`) or its `---` lines, but both find its values, such as the title and the tag names.
 - Find and replace supports case sensitivity, whole words and regular expressions. With regular expressions, the replacement can use `$1` (a captured group), `$&` (the whole match), `\n` (newline) and `\t` (tab). Replace all is recorded in the history as a single edit and can be undone with `Ctrl+Z`. `Ctrl+F` remains the search across all notes.
 - In the Preview view, Find and Replace… (`Ctrl+H`) opens a find-only bar (replacing is done in the Text view). It searches the formatted text as you see it (so `**ap**ple` is found as "apple"; text inside formulas and diagrams is not searched). Every match is highlighted, and Enter / F3 moves to the next one. The bar stays open when you switch between Text and Preview, and the replace row appears only in the Text view. For a read-only note, the bar is find-only in the Text view too.
 - In the history, Find and Replace… also opens a find-only bar. The time slider then shows colored bands under it for the versions that contain the text, so you can see when it was written and when it was deleted. Previous change / Next change move to the versions where the number of matches changed (where the text was written or deleted). The matches in the version shown are highlighted, and Enter / F3 moves between them. The bands are computed from the note's text as written (Markdown), and regular expressions cannot be used in the history. Opening a result of the All history search opens this bar with the same text.
@@ -190,6 +190,14 @@ On macOS, Ctrl becomes ⌘, and some keys are different (see "macOS and Linux (u
 - Write `[text to show](note:note ID)` to link to another note. You do not need to type the ID: choose Edit → Insert Link to Note… (`Ctrl+K`) and pick a note from the list (type to filter by title), or click Copy Link to This Note in the target note's Properties and paste it.
 - Click a link in the preview or the history's Markdown view, or `Ctrl`+click it in the Text view, to open that note. Hover over it to see the target's current title. Links point to the note, not to a position in it, and are not broken when the target's title or text changes. If the target is deleted, the link is shown struck through in gray, and clicking it shows a message.
 - To find notes that link to a note, search all notes for `note:` followed by its ID (shown in Properties). In printouts, PDFs and exported text, links stay as written. In HTML, MHTML, AsciiDoc, Word and LaTeX files, links to other notes become plain text.
+
+**Sorting the note list**
+
+- The note list in the Notes tab is sorted by last modified time (newest first) at first. To change the order, choose View → Sort Notes, or right-click the empty space in the note list: Last Modified (newest first), Date Created (newest first), Name (A to Z), Characters (most first) or Versions (most first). Reverse Order reverses it.
+- Names are compared with numbers as numbers ("Part 2" comes before "Part 10"). Notes without a title come last. Japanese titles are sorted in Japanese order, but kanji are not sorted by their reading.
+- The order is shown above the list (for example "Sorted by name (reversed)"); click it to change the order. Sorted by date created, the list shows when each note was created; sorted by characters, it shows the number of characters instead of the number of versions.
+- Search results follow the same order. The note that opens at startup or after you delete the open note is still chosen by last modified time.
+- The order is remembered on each computer.
 
 **Bookmarks**
 
@@ -436,7 +444,7 @@ The default data folder is `Documents\EverPad`. File → Open Data Folder opens 
 You can keep several data folders, for example one for work and one for personal notes, and switch between them with File → Data Folder, or with Switch… below the note list. EverPad uses one data folder at a time: the note list, search, tags and links between notes cover only the folder in use.
 
 - File → Data Folder → Add Folder… chooses a folder (it can also be a new, empty one) and switches to it. The folder is added to the end of the list.
-- Switching saves your edits and reads the other folder without restarting EverPad. The note you had open in each folder opens again when you come back to it. As when you open another note, Text or Preview and the search scope (Latest version or All history) stay as they were (from the history view, you return to the view you opened it from).
+- Switching saves your edits and reads the other folder without restarting EverPad. The note you had open in each folder opens again when you come back to it. As when you open another note, Text or Preview and the search scope (Search latest or Search history) stay as they were (from the history view, you return to the view you opened it from).
 - Remove from List takes a folder off the menu. The folder and its notes are not deleted, and you can add it again later.
 - If a folder in the list cannot be found (it was moved or renamed, or it is on a USB drive that is not connected), EverPad says so and stays in the current folder.
 - If another EverPad is editing the folder you switch to, it opens read-only, as described in "Sharing the data folder between computers".
@@ -449,7 +457,7 @@ Each note consists of the following files and folder.
 | `<date-time>-<id>.md` | The latest text, for reading with other apps. Search across all notes reads the latest text of unopened notes from here (if it is older than the history, the text is rebuilt from the history). |
 | `<date-time>-<id>.files\` | Pasted images and attached files (see "Images and attachments"). Created only when the note has attachments. |
 
-The data folder also contains `.everpad-index.json`, an index for the note list (title, tags, number of versions and last update time) that makes startup faster. It is rebuilt automatically if it is deleted or damaged.
+The data folder also contains `.everpad-index.json`, an index for the note list (title, tags, number of versions, number of characters and last update time) that makes startup faster. It is rebuilt automatically if it is deleted or damaged.
 
 The bookmarks (see "Bookmarks") are kept in `.everpad-bookmarks.json` in the data folder (only when there are bookmarks). It is plain JSON. If it cannot be read, EverPad starts with no bookmarks and keeps the unreadable file as `.everpad-bookmarks.corrupt-<date-time>.json` the next time you change a bookmark.
 
@@ -481,7 +489,7 @@ You can put the data folder in OneDrive (or another folder that is synced betwee
 
 - At startup, only the index for the note list is read. A note's history file is read again only when its size or modification time no longer matches the index.
 - The full content, including history, is loaded only for notes you open. The six most recently used notes are kept in memory; others are released (notes being edited or waiting to be saved are never released).
-- The note list is not rebuilt on every keystroke, but updated once typing has settled.
+- The note list is not rebuilt on every keystroke, but updated once typing has settled. Only the rows that changed are rewritten, the list is sorted again only when a value it is sorted by has changed, and rows outside the visible part are not laid out.
 - Search across all notes runs in batches of 100 notes (20 when searching the history), and changing the search text cancels the previous search. Unopened notes are discarded after being read. Searching the latest version reads only the latest text, not the history. A search for tags only (`tag:name`) uses the tags in the index and reads no notes.
 
 ### Importing from Etherpad
@@ -552,15 +560,15 @@ To run the automated tests, run `npm test`. The tests do not need Electron; they
 npm run dist
 ```
 
-This creates an installer (`EverPad Setup 0.54.0.exe`) and a portable executable that needs no installation in the `dist` folder. The executables are not code-signed, so Windows may show "Windows protected your PC" the first time you run one. Choose "More info" and then "Run anyway". The installer and the portable executable can also be built with GitHub Actions (see "Building with GitHub Actions" below).
+This creates an installer (`EverPad Setup 0.55.0.exe`) and a portable executable that needs no installation in the `dist` folder. The executables are not code-signed, so Windows may show "Windows protected your PC" the first time you run one. Choose "More info" and then "Run anyway". The installer and the portable executable can also be built with GitHub Actions (see "Building with GitHub Actions" below).
 
 #### Building the Microsoft Store package
 
-On Windows, `npm run dist:store` creates `EverPad-0.54.0-store.appx` in the `dist` folder, the package that is submitted to the Microsoft Store (the package name and publisher in `package.json` under `build.appx` are those of the Microsoft Store account). It is not signed: the Microsoft Store signs it, so it cannot be installed by double-clicking.
+On Windows, `npm run dist:store` creates `EverPad-0.55.0-store.appx` in the `dist` folder, the package that is submitted to the Microsoft Store (the package name and publisher in `package.json` under `build.appx` are those of the Microsoft Store account). It is not signed: the Microsoft Store signs it, so it cannot be installed by double-clicking.
 
 #### Building with GitHub Actions
 
-The repository can build the Windows, macOS and Linux versions without a Mac or Linux computer. On GitHub, open the Actions tab, choose "Build (Windows / macOS / Linux)" and press "Run workflow" (it also runs when a tag starting with `v`, such as `v0.54.0`, is pushed). When it finishes, download `everpad-windows` (the installer, the portable executable and the Microsoft Store package), `everpad-macos` (the `.dmg` files) and `everpad-linux` (the AppImage) from Artifacts at the bottom of the run's page. You need to be signed in to GitHub, and the files are kept for 30 days. They are not published as a release. Each build is started once to check that it does not crash, and a screenshot is saved in `smoke-windows` / `smoke-macos` / `smoke-linux` (for Windows, the installer is also installed, updated the same way as updating from within the app (checking that EverPad starts again from the same place) and uninstalled silently, checking that settings and notes are kept, and the Microsoft Store package is installed, started and checked with the Windows App Certification Kit); this is not a substitute for testing on a real computer. Files downloaded this way come in a ZIP file: on macOS, see the note below about opening a downloaded copy, and on Linux, allow the AppImage to run again after extracting it.
+The repository can build the Windows, macOS and Linux versions without a Mac or Linux computer. On GitHub, open the Actions tab, choose "Build (Windows / macOS / Linux)" and press "Run workflow" (it also runs when a tag starting with `v`, such as `v0.55.0`, is pushed). When it finishes, download `everpad-windows` (the installer, the portable executable and the Microsoft Store package), `everpad-macos` (the `.dmg` files) and `everpad-linux` (the AppImage) from Artifacts at the bottom of the run's page. You need to be signed in to GitHub, and the files are kept for 30 days. They are not published as a release. Each build is started once to check that it does not crash, and a screenshot is saved in `smoke-windows` / `smoke-macos` / `smoke-linux` (for Windows, the installer is also installed, updated the same way as updating from within the app (checking that EverPad starts again from the same place) and uninstalled silently, checking that settings and notes are kept, and the Microsoft Store package is installed, started and checked with the Windows App Certification Kit); this is not a substitute for testing on a real computer. Files downloaded this way come in a ZIP file: on macOS, see the note below about opening a downloaded copy, and on Linux, allow the AppImage to run again after extracting it.
 
 #### macOS and Linux (untested)
 
@@ -569,7 +577,7 @@ EverPad is developed and tested on Windows. Because it is built with Electron, i
 **Building**: build on the OS you want to use it on (macOS and Linux versions cannot be built on Windows). Install Node.js, then in the folder that contains `package.json` run `npm install`, and then `npm start` to try it, or `npm run dist` to create the following in the `dist` folder:
 
 - macOS: `.dmg` disk images for Apple silicon (arm64) and Intel Macs (x64)
-- Linux: `EverPad-0.54.0.AppImage` (x64)
+- Linux: `EverPad-0.55.0.AppImage` (x64)
 
 **macOS**
 
@@ -585,7 +593,7 @@ EverPad is developed and tested on Windows. Because it is built with Electron, i
 **Linux (AppImage)**
 
 - The AppImage works like the Windows portable version: it keeps settings and notes in an `EverPad Data` folder next to the AppImage file. If that folder cannot be written to, settings are saved in `~/.config/EverPad Portable` and notes in `~/Documents/EverPad Portable`.
-- After downloading, allow the file to run (`chmod +x EverPad-0.54.0.AppImage`, or the file's properties).
+- After downloading, allow the file to run (`chmod +x EverPad-0.55.0.AppImage`, or the file's properties).
 - Some distributions need FUSE 2 to run AppImages (the `libfuse2` package, `libfuse2t64` on Ubuntu 24.04).
 - On Ubuntu 24.04 and later, Electron AppImages may fail to start because of a security restriction (AppArmor and unprivileged user namespaces). Starting it with `--no-sandbox` works around this, but turns off Chromium's sandbox, a security protection; if you can, allow it with an AppArmor profile instead.
 - Because nothing is installed, there is no entry in the app list, and double-clicking an `.everpad` file does not open EverPad. Use File → Import… or drag the file into the window.
@@ -694,7 +702,7 @@ EverPad は Windows 用のメモ帳です。テキストまたは Markdown で�
 <table>
 <tr>
 <td width="50%"><img src="docs/images/ja-preview.png" alt="数式・フローチャート・表の入ったメモのプレビュー"><br>数式・図・表のプレビュー</td>
-<td width="50%"><img src="docs/images/ja-history-search.png" alt="あとで消した言葉を履歴すべてから検索し、その言葉がある版をタイムスライダーの色の帯で示している"><br>消した文字も含めて履歴すべてから検索。いつあったかを色の帯で示します</td>
+<td width="50%"><img src="docs/images/ja-history-search.png" alt="あとで消した言葉を履歴から検索し、その言葉がある版をタイムスライダーの色の帯で示している"><br>消した文字も含めて履歴すべてから検索。いつあったかを色の帯で示します</td>
 </tr>
 <tr>
 <td><img src="docs/images/ja-bookmarks.png" alt="サイドパネルの「ブックマーク」タブ。ブックマークをフォルダに分け、フォルダの中にもフォルダがある"><br>フォルダに分けたブックマーク</td>
@@ -727,10 +735,10 @@ Microsoft Store 版では、更新は Microsoft Store から届くので、「�
 
 #### portable 版
 
-portable 版(`EverPad 0.54.0.exe`)は、実行ファイルと同じフォルダの `EverPad Data` にすべてを保存します。USB メモリなどに入れて持ち運べます。
+portable 版(`EverPad 0.55.0.exe`)は、実行ファイルと同じフォルダの `EverPad Data` にすべてを保存します。USB メモリなどに入れて持ち運べます。
 
 ```
-EverPad 0.54.0.exe
+EverPad 0.55.0.exe
 EverPad Data\
   settings\   設定、最近見たメモ、キャッシュ
   notes\      メモの保存先(デフォルト)
@@ -823,11 +831,11 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
 
 **検索と置換**
 
-- 検索は「最新の版」と「履歴すべて」から選べます。「最新の版」では、メモごとにまとめて、最初の箇所の前後の文と、そのメモで見つかった件数を出します。押すと、最初の箇所を選んでメモを開き、同じ検索語で検索のバーを開くので、Enter / F3 で次の箇所へ移れます。プレビューで押したときは、プレビューのまま、その箇所までスクロールして開きます。「履歴すべて」では、消したあとの文字も、書かれていた箇所ごとに1件で見つかります。どちらの検索でも、フロントマターのキーの名前(`tags:` や `title:` など)と `---` の行には当てず、題名やタグの名前などの値には当てます。
+- 検索は「今の版から検索」と「履歴から検索」から選べます。「今の版から検索」では、メモごとにまとめて、最初の箇所の前後の文と、そのメモで見つかった件数を出します。押すと、最初の箇所を選んでメモを開き、同じ検索語で検索のバーを開くので、Enter / F3 で次の箇所へ移れます。プレビューで押したときは、プレビューのまま、その箇所までスクロールして開きます。「履歴から検索」では、消したあとの文字も、書かれていた箇所ごとに1件で見つかります。どちらの検索でも、フロントマターのキーの名前(`tags:` や `title:` など)と `---` の行には当てず、題名やタグの名前などの値には当てます。
 - 検索と置換では、大文字/小文字の区別・単語単位・正規表現を選べます。正規表現のときは、置換後の文字列に `$1`(かっこで囲んだ部分)、`$&`(一致した全体)、`\n`(改行)、`\t`(タブ)が使えます。「すべて置換」は1回の編集として履歴に残り、`Ctrl+Z` で元に戻せます。`Ctrl+F` は、これまでどおり全メモを対象にした検索です。
 - プレビューで「検索と置換…」(`Ctrl+H`)を選ぶと、検索だけのバーが出ます(置換は「テキスト」表示で行います)。整形したあとの、見えている文字を探します(`**ap**ple` は「apple」として見つかります。数式と図の中は探しません)。一致した箇所すべてに色が付き、Enter / F3 で次の箇所に進みます。バーを開いたまま「テキスト」とプレビューを切り替えられ、置換の行は「テキスト」表示でだけ出ます。読み取り専用のメモでは、「テキスト」表示でも検索だけのバーになります。
 - 履歴の表示でも、「検索と置換…」で検索だけのバーが出ます。タイムスライダーの下に、検索語がある版の範囲が色の帯で出るので、その文をいつ書いて、いつ消したかがわかります。「前の変化」「次の変化」で、検索語の数が変わった版(書いた版・消した版)に移ります。表示中の版の中の一致には色が付き、Enter / F3 で順に移れます。帯はメモの元の文字(Markdown)で数えます。履歴の表示では正規表現は使えません。「履歴すべて」の検索結果から開いたときは、同じ検索語でこのバーが開きます。
-- 「全メモから検索」と「検索と置換」の検索欄は、前に検索した言葉を候補に出します。空の欄をクリックするか ↓ を押すと、最近の言葉が出ます。打っている間は、打った文字を含む言葉を欄の下に出します。↑↓ で選んで Enter か Tab を押すと(クリックでも)、欄に入ります。Esc で閉じ、Shift+Delete で選んだ候補を消せます。「全メモから検索」では、Enter を押したときと、検索結果のメモを開いたときに覚えます。「検索と置換」では、「次へ」「前へ」と置換を使ったときに覚えます。覚えるのは、欄ごとに新しい順に20件までです。言葉はほかの設定と一緒に `config.json` に保存し、このパソコンだけで使います(メモの保存先には入りません)。使わないときは、「ファイル」→「設定…」の「検索した言葉を覚えて、候補に出す」をオフにします(覚えた言葉も消します)。「覚えた言葉を消す」では、候補は出したまま、覚えた言葉だけを消します。
+- 「全メモの検索」の欄と「検索と置換」の検索欄は、前に検索した言葉を候補に出します。空の欄をクリックするか ↓ を押すと、最近の言葉が出ます。打っている間は、打った文字を含む言葉を欄の下に出します。↑↓ で選んで Enter か Tab を押すと(クリックでも)、欄に入ります。Esc で閉じ、Shift+Delete で選んだ候補を消せます。「全メモの検索」の欄では、Enter を押したときと、検索結果のメモを開いたときに覚えます。「検索と置換」では、「次へ」「前へ」と置換を使ったときに覚えます。覚えるのは、欄ごとに新しい順に20件までです。言葉はほかの設定と一緒に `config.json` に保存し、このパソコンだけで使います(メモの保存先には入りません)。使わないときは、「ファイル」→「設定…」の「検索した言葉を覚えて、候補に出す」をオフにします(覚えた言葉も消します)。「覚えた言葉を消す」では、候補は出したまま、覚えた言葉だけを消します。
 
 **タグとフロントマター**
 
@@ -849,6 +857,14 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
 - `[表示する文字](note:メモID)` と書くと、他のメモへのリンクになります。メモID を手で書く必要はありません。「編集」→「メモへのリンクを挿入…」(`Ctrl+K`)で一覧から選ぶ(題名で絞り込めます)か、参照先のメモのプロパティで「このメモへのリンクをコピー」を押して貼り付けます。
 - プレビューや履歴の「Markdown表示」ではクリック、「テキスト」表示では `Ctrl`+クリックで、そのメモに移動します。マウスを重ねると、参照先の今の題名が出ます。リンクはメモそのものを指し(メモの中の位置は指しません)、参照先の題名や中身が変わっても切れません。参照先を削除すると、リンクは灰色の取り消し線で表示され、クリックするとお知らせが出ます。
 - あるメモを参照しているメモを探すには、全メモの検索で `note:` に続けてそのメモID(プロパティに表示されます)を探します。印刷・PDF・テキストへの書き出しでは、リンクは書いたまま出ます。HTML・MHTML・AsciiDoc・Word・LaTeX では、他のメモへのリンクはただの文字になります。
+
+**メモの一覧の並べ替え**
+
+- 「全メモ」タブのメモの一覧は、初めは更新日時の新しい順です。並べ替えるには、「表示」→「並べ替え」を選ぶか、一覧の空いた所を右クリックします。「更新日時(新しい順)」「作成日時(新しい順)」「名前(あいうえお順)」「文字数(多い順)」「版数(多い順)」から選び、「逆順」で逆にします。
+- 名前の数字は、数として比べます(「第2回」は「第10回」より前)。題名の無いメモは最後です。漢字は読みの順にはなりません。
+- 一覧の上に今の並び(「並べ順: 名前(逆順)」など)が出ます。押すと並べ替えを変えられます。作成日時で並べているときは作成日時を、文字数で並べているときは版数の代わりに文字数を出します。
+- 検索の結果も同じ並びです。起動したときと、開いているメモを削除したときに開くメモは、今までどおり更新日時で決めます。
+- 並べ替えは、パソコンごとに覚えます。
 
 **ブックマーク**
 
@@ -1095,7 +1111,7 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
 仕事用と個人用など、保存先フォルダをいくつか使い分けられます。「ファイル」→「保存先フォルダ」か、メモの一覧の下の「切り替え…」で切り替えます。使う保存先はいつも1つで、メモの一覧・検索・タグ・メモへのリンクは、使っている保存先の中だけです。
 
 - 「ファイル」→「保存先フォルダ」→「フォルダを追加…」でフォルダを選ぶと(新しい空のフォルダでもかまいません)、そのフォルダに切り替えます。フォルダは一覧の最後に加わります。
-- 切り替えると、編集を保存してから別のフォルダを読みます。EverPad を起動し直すことはありません。保存先ごとに開いていたメモを覚えていて、戻るとそのメモが開きます。ほかのメモを開いたときと同じく、テキストかプレビューかと、検索の範囲(最新の版・履歴すべて)はそのままです(履歴の表示中なら、そのもとの表示になります)。
+- 切り替えると、編集を保存してから別のフォルダを読みます。EverPad を起動し直すことはありません。保存先ごとに開いていたメモを覚えていて、戻るとそのメモが開きます。ほかのメモを開いたときと同じく、テキストかプレビューかと、検索の範囲(今の版から検索・履歴から検索)はそのままです(履歴の表示中なら、そのもとの表示になります)。
 - 「一覧から外す」は、メニューからフォルダを外すだけです。フォルダとその中のメモは消えず、あとでまた加えられます。
 - 一覧のフォルダが見つからないとき(移した、名前を変えた、USB メモリーをつないでいないなど)は、そう知らせて、今の保存先のままにします。
 - 切り替えた先のフォルダをほかの EverPad が編集中なら、「保存先を別のパソコンと共有する」のとおり、読み取り専用で開きます。
@@ -1108,7 +1124,7 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
 | `<日時>-<英数字>.md` | 最新の本文。他のアプリで読むための控えです。全メモの検索では、開いていないメモの最新の本文をここから読みます(履歴より古い場合は、履歴から組み立てます)。 |
 | `<日時>-<英数字>.files\` | 貼り付けた画像と添付ファイル(「画像・ファイルの添付」を参照)。添付があるメモだけにできます。 |
 
-このほか保存先には、メモ一覧用の索引 `.everpad-index.json`(題名・タグ・版数・更新時刻)があります。起動を速くするための控えで、消えても壊れても自動で作り直されます。
+このほか保存先には、メモ一覧用の索引 `.everpad-index.json`(題名・タグ・版数・文字数・更新時刻)があります。起動を速くするための控えで、消えても壊れても自動で作り直されます。
 
 ブックマーク(「ブックマーク」を参照)は、保存先の `.everpad-bookmarks.json` に置きます(ブックマークがあるときだけ)。中身はふつうの JSON です。読めないときは、ブックマークが無い状態で始め、次にブックマークを変えたときに、読めなかったファイルを `.everpad-bookmarks.corrupt-<日時>.json` の名前で残します。
 
@@ -1140,7 +1156,7 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
 
 - 起動時に読むのは、メモ一覧用の索引だけです。各メモの履歴ファイルは、大きさや更新時刻が索引と合わなくなったものだけ読み直します。
 - 履歴を含む中身は、開いたメモだけ読み込みます。読み込んだメモは最近使った6件だけ覚えておき、ほかは手放します(編集中や保存待ちのメモは手放しません)。
-- メモ一覧は入力のたびには作り直さず、入力が落ち着いてから更新します。
+- メモ一覧は入力のたびには作り直さず、入力が落ち着いてから更新します。変わった行だけを書き換え、並べ直すのは並べる値が変わったときだけです。画面の外の行は配置を計算しません。
 - 全メモの検索は、100件(履歴まで探すときは20件)ずつに分けて進め、検索語を変えると前の検索を打ち切ります。開いていないメモは、読んだあと覚えずに捨てます。「最新の版」の検索は最新の本文だけを読み、履歴は読みません。タグだけの検索(`tag:名前`)は、索引のタグを使い、メモを読みません。
 
 ### Etherpad からの取り込み
@@ -1211,15 +1227,15 @@ node tools/import-evernote.js <en_backup.db> <出力フォルダ> [--notebooks=t
 npm run dist
 ```
 
-`dist` フォルダに、インストーラー(`EverPad Setup 0.54.0.exe`)と、インストール不要の実行ファイル(portable 版)ができます。署名はしていないため、初めて実行するときに Windows が「Windows によって PC が保護されました」と表示することがあります。その場合は「詳細情報」→「実行」を選びます。インストーラーと portable 版は GitHub Actions でも作れます(下の「GitHub Actions で作る」を見てください)。
+`dist` フォルダに、インストーラー(`EverPad Setup 0.55.0.exe`)と、インストール不要の実行ファイル(portable 版)ができます。署名はしていないため、初めて実行するときに Windows が「Windows によって PC が保護されました」と表示することがあります。その場合は「詳細情報」→「実行」を選びます。インストーラーと portable 版は GitHub Actions でも作れます(下の「GitHub Actions で作る」を見てください)。
 
 #### Microsoft Store のパッケージを作る
 
-Windows で `npm run dist:store` を実行すると、Microsoft Store に提出するパッケージ `EverPad-0.54.0-store.appx` を `dist` フォルダに作ります(`package.json` の `build.appx` のパッケージ名と発行元は、Microsoft Store のアカウントのものです)。署名は Microsoft Store が付けるので、このファイルには署名がなく、ダブルクリックではインストールできません。
+Windows で `npm run dist:store` を実行すると、Microsoft Store に提出するパッケージ `EverPad-0.55.0-store.appx` を `dist` フォルダに作ります(`package.json` の `build.appx` のパッケージ名と発行元は、Microsoft Store のアカウントのものです)。署名は Microsoft Store が付けるので、このファイルには署名がなく、ダブルクリックではインストールできません。
 
 #### GitHub Actions で作る
 
-Mac や Linux のパソコンが無くても、リポジトリで Windows 版・macOS 版・Linux 版を作れます。GitHub の Actions タブで「Build (Windows / macOS / Linux)」を選び、「Run workflow」を押します(`v0.54.0` のような v で始まるタグを push したときも動きます)。終わったら、実行結果のページの下の Artifacts から `everpad-windows`(インストーラー、portable 版、Microsoft Store に出すパッケージ)、`everpad-macos`(`.dmg`)、`everpad-linux`(AppImage)をダウンロードします。GitHub へのサインインが必要で、ファイルは30日間残ります。リリースとしては公開しません。作ったものは一度起動して落ちないことを確かめ、スクリーンショットを `smoke-windows` / `smoke-macos` / `smoke-linux` に残します(Windows では、インストーラーで画面を出さずにインストール、アプリの中からの更新と同じやり方での入れ直し(同じ場所の EverPad が起動し直すこと)、アンインストールをして、設定とメモが残ることも確かめます。Microsoft Store に出すパッケージも、インストールして起動し、Windows App Certification Kit で検査します)。ただし、実機での確認の代わりにはなりません。この方法でダウンロードしたファイルは ZIP に入っています。macOS では下の、ダウンロードしたものを開くときの注意を、Linux では展開したあとに AppImage へ実行の許可を付け直すことを見てください。
+Mac や Linux のパソコンが無くても、リポジトリで Windows 版・macOS 版・Linux 版を作れます。GitHub の Actions タブで「Build (Windows / macOS / Linux)」を選び、「Run workflow」を押します(`v0.55.0` のような v で始まるタグを push したときも動きます)。終わったら、実行結果のページの下の Artifacts から `everpad-windows`(インストーラー、portable 版、Microsoft Store に出すパッケージ)、`everpad-macos`(`.dmg`)、`everpad-linux`(AppImage)をダウンロードします。GitHub へのサインインが必要で、ファイルは30日間残ります。リリースとしては公開しません。作ったものは一度起動して落ちないことを確かめ、スクリーンショットを `smoke-windows` / `smoke-macos` / `smoke-linux` に残します(Windows では、インストーラーで画面を出さずにインストール、アプリの中からの更新と同じやり方での入れ直し(同じ場所の EverPad が起動し直すこと)、アンインストールをして、設定とメモが残ることも確かめます。Microsoft Store に出すパッケージも、インストールして起動し、Windows App Certification Kit で検査します)。ただし、実機での確認の代わりにはなりません。この方法でダウンロードしたファイルは ZIP に入っています。macOS では下の、ダウンロードしたものを開くときの注意を、Linux では展開したあとに AppImage へ実行の許可を付け直すことを見てください。
 
 #### macOS と Linux(未確認)
 
@@ -1228,7 +1244,7 @@ EverPad は Windows で作り、Windows で動作を確かめています。Elec
 **作り方**: 使う OS の上で作ります(Windows の上では macOS 版と Linux 版を作れません)。Node.js を入れ、`package.json` のあるフォルダで `npm install` を実行してから、`npm start` で試すか、`npm run dist` で `dist` フォルダに次のものを作ります。
 
 - macOS: Apple シリコン(arm64)用と Intel の Mac(x64)用の `.dmg`(ディスクイメージ)
-- Linux: `EverPad-0.54.0.AppImage`(x64)
+- Linux: `EverPad-0.55.0.AppImage`(x64)
 
 **macOS**
 
@@ -1244,7 +1260,7 @@ EverPad は Windows で作り、Windows で動作を確かめています。Elec
 **Linux(AppImage)**
 
 - AppImage は Windows の portable 版と同じように動きます。設定とメモを、AppImage ファイルと同じフォルダの `EverPad Data` に保存します。そこに書き込めない場合は、設定を `~/.config/EverPad Portable` に、メモを `~/Documents/EverPad Portable` に保存します。
-- ダウンロードしたら、ファイルに実行の許可を付けます(`chmod +x EverPad-0.54.0.AppImage`、またはファイルのプロパティで)。
+- ダウンロードしたら、ファイルに実行の許可を付けます(`chmod +x EverPad-0.55.0.AppImage`、またはファイルのプロパティで)。
 - ディストリビューションによっては、AppImage を動かすのに FUSE 2 が必要です(`libfuse2` パッケージ。Ubuntu 24.04 では `libfuse2t64`)。
 - Ubuntu 24.04 以降では、セキュリティの制限(AppArmor と非特権ユーザー名前空間)のため、Electron の AppImage が起動しないことがあります。`--no-sandbox` を付けて起動すると回避できますが、Chromium のサンドボックス(安全のための仕組み)が無効になります。できれば AppArmor のプロファイルで許可してください。
 - インストールしないので、アプリの一覧には出ず、`.everpad` ファイルをダブルクリックしても EverPad は開きません。「ファイル」→「インポート…」か、ウィンドウへのドラッグを使います。

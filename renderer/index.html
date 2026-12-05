@@ -21,15 +21,15 @@
     <div class="side-pane" id="notesPane" role="tabpanel" aria-labelledby="tabNotes">
       <div class="search">
         <div class="sbox">
-          <input type="search" id="q" placeholder="全メモから検索" aria-label="全メモから検索" data-i18n-ph="searchAll" data-i18n-aria="searchAll" autocomplete="off">
+          <input type="search" id="q" placeholder="全メモの検索" aria-label="全メモの検索" data-i18n-ph="searchAll" data-i18n-aria="searchAll" autocomplete="off">
           <button type="button" id="qClear" aria-label="検索をクリア" data-i18n-aria="clearSearch" hidden>×</button>
         </div>
         <div class="seg small" id="scopeSeg" role="group" aria-label="検索の範囲" data-i18n-aria="scopeAria">
-          <button type="button" data-scope="latest" aria-pressed="true" data-i18n="scopeLatest">最新の版</button>
-          <button type="button" data-scope="history" aria-pressed="false" data-i18n="scopeHistory">履歴すべて</button>
+          <button type="button" data-scope="latest" aria-pressed="true" data-i18n="scopeLatest">今の版から検索</button>
+          <button type="button" data-scope="history" aria-pressed="false" data-i18n="scopeHistory">履歴から検索</button>
         </div>
-        <p class="hint" id="hint"></p>
       </div>
+      <button type="button" class="list-sort" id="listSort" title="並べ替えを変える" data-i18n-title="sortLabelTitle"></button>
       <div class="results" id="results" hidden>
         <p class="rhead" id="rhead" role="status" aria-live="polite"></p>
         <ul id="resList"></ul>
