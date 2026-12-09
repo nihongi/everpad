@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に、言語ごとに貼り付けます。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.55.0(「この版の新機能」は、この版の内容です。Store の更新を見送った版があるときは、次の更新の「この版の新機能」に、この版より後の変更をまとめて書きます)
+Store に出ている版: 0.55.1(「この版の新機能」は、この版の内容です。Store の更新を見送った版があるときは、次の更新の「この版の新機能」に、この版より後の変更をまとめて書きます)
 
 ---
 
@@ -66,10 +66,9 @@ EverPad はオープンソース(MIT ライセンス)です。ソースコード
 
 ### この版の新機能(1,500 文字まで)
 
-・メモの一覧を並べ替えられるようにしました。「全メモ」タブのメモの一覧を、更新日時・作成日時・名前・文字数・版数で並べ替え、「逆順」で逆にできます。「表示」→「並べ替え」を選ぶか、一覧の空いた所を右クリックします。今の並びは一覧の上に出て、押すと並べ替えを変えられます。検索の結果も同じ並びになります。
-・作成日時で並べたときは作成日時を、文字数で並べたときは版数の代わりに文字数を、一覧に出します。名前の数字は数として比べ(「第2回」は「第10回」より前)、題名の無いメモは最後になります。
-・検索の範囲のボタンの名前を「今の版から検索」「履歴から検索」に、検索欄の名前を「全メモの検索」にしました。ボタンの下にいつも出ていた説明は、ツールチップにしました。
-・メモが多いときのメモの一覧を、ずっと速くしました。メモが5,000件あっても、文字を打ったときや、ほかのメモを開いたときに、画面が止まりません。
+・プレビューで、ウィンドウの高さの7割ほどを超える縦に長い画像が、横に伸びて表示されていたのを直しました。表のセル・スライド・印刷・PDF と、書き出した HTML・MHTML でも、縦横の比を保って表示します。
+・長いメモのプレビューや履歴の表示で、スクロールバーのつまみをドラッグすると、特に検索のあとで、つまみがマウスの位置からずれていくことがあったのを直しました。
+・ヘルプに、画像を表示する大きさと、<img src="attach:…" width="300"> で大きさを決める書き方を書きました。
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
 
@@ -170,10 +169,9 @@ EverPad is open source (MIT License). The source code is at https://github.com/n
 
 ### What's new in this version (up to 1,500 characters)
 
-• Sort the note list: the note list in the Notes tab can now be sorted by Last Modified, Date Created, Name, Characters or Versions, and Reverse Order reverses it. Choose View → Sort Notes, or right-click the empty space in the note list. The current order is shown above the list; click it to change the order. Search results follow the same order.
-• Sorted by date created, the list shows when each note was created; sorted by characters, it shows the number of characters instead of the number of versions. Names are compared with numbers as numbers ("Part 2" comes before "Part 10"), and notes without a title come last.
-• The search scope buttons are now called "Search latest" and "Search history". The explanation that was always shown under them is now a tooltip.
-• The note list is much faster with many notes: with 5,000 notes, typing and opening another note no longer make the window pause.
+• Tall images no longer stretch sideways: in the preview, an image taller than about 70% of the window was shown stretched sideways. It now keeps its proportions, also in table cells, slides, printouts and PDF, and in exported HTML and MHTML.
+• In a long note, dragging the scrollbar of the preview or the history could make the thumb drift away from the mouse, especially after a search. The thumb now follows the mouse.
+• The help now explains how big images are shown, and how to choose the size with <img src="attach:…" width="300">.
 
 ### Product features (up to 20, up to 200 characters each)
 
