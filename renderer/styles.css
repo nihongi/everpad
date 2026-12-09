@@ -400,7 +400,7 @@ body:not(.code-nowrap) .md pre.cb .cl::before { content: ''; position: absolute;
 .md .slide-in blockquote > :last-child { margin-bottom: 0; }
 .md .slide-in pre { padding: .6em .8em; }
 .md .slide-in th, .md .slide-in td { padding: .3em .6em; }
-.md .slide-in img.att-img { max-height: 40cqw; }
+.md .slide-in img.att-img { max-height: 40cqw; max-width: min(100%, calc(40cqw * var(--ar, 1000))); }
 .md .slide-in .diagram svg { max-height: 42cqw; }
 .md .slide-in .footnotes { margin-top: .6em; padding-top: .3em; font-size: .7em; }
 .md .slide-in .footnotes li > p { margin: 0; }
@@ -458,6 +458,8 @@ body:not(.code-nowrap) .md pre.cb .cl::before { content: ''; position: absolute;
 /* プレビューと、プレビューから入った履歴の表示も、段落・リスト・表などのかたまりごとに、画面の外は描画を省く
    (かたまりが数千あると、読み上げの仕組みが動いているときに数秒止まることがあった)。高さの見積もりは1行分で、一度描いたら覚える */
 #preview > *, #hvBody > .md > * { content-visibility: auto; contain-intrinsic-size: auto 1.6em; }
+/* 画面の外のかたまりの高さを測る間だけ描く(app.js の cvSettle。測ったら外す) */
+#preview > .cv-measure, #hvBody > .md > .cv-measure, .hck.cv-measure { content-visibility: visible; }
 /* スライドは省かない(入りきらないかを測るため。スライドの数は多くない)。右下にスライドの番号を出す。
    入りきらないスライドは、下の縁を赤くする(.over。app.js の markSlides)。履歴の表示では、その版で変えたスライドに枠を付ける(.slide-chg) */
 #preview > .slide, #hvBody > .md > .slide { content-visibility: visible; contain-intrinsic-size: none; counter-increment: slide; }
@@ -547,8 +549,10 @@ li.pe-li { list-style: none; }
 .ends { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 12.5px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
 
 /* ---- 画像・添付ファイル ---- */
-.md img.att-img { max-width: 100%; max-height: 70vh; height: auto; border-radius: 6px; border: 1px solid var(--line); cursor: zoom-in; vertical-align: middle; background: var(--surface); }
-.md td img.att-img, .md th img.att-img { max-height: 40vh; }
+/* 幅の上限は「表示の幅」と「高さの上限 × 縦横の比(--ar。app.js の hydrate が付ける)」の小さい方。
+   幅と高さを先に付けた画像が、高さの上限で縮んだときに横に伸びないように(--ar が無ければ表示の幅まで) */
+.md img.att-img { max-width: min(100%, calc(70vh * var(--ar, 1000))); max-height: 70vh; height: auto; border-radius: 6px; border: 1px solid var(--line); cursor: zoom-in; vertical-align: middle; background: var(--surface); }
+.md td img.att-img, .md th img.att-img { max-height: 40vh; max-width: min(100%, calc(40vh * var(--ar, 1000))); }
 .md a.att-file { display: inline-flex; align-items: center; gap: .35em; padding: 1px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--accent); text-decoration: none; cursor: pointer; }
 .md a.att-file::before { content: "📎"; font-size: .9em; }
 .md a.att-file:hover { background: var(--accent-soft); }
@@ -701,7 +705,8 @@ li.pe-li { list-style: none; }
   .print-area .md pre, .print-area .md blockquote, .print-area .md img, .print-area .md tr { break-inside: avoid; }
   .print-area .md pre { white-space: pre-wrap; overflow: visible; }
   .print-area .md .tblwrap { overflow: visible; }
-  .print-area .md img { max-width: 100%; height: auto; }
+  /* 添付の画像は、ふだんの表示と同じ幅の上限(縦横の比に合わせて縮む)を使う */
+  .print-area .md img:not(.att-img) { max-width: 100%; height: auto; }
   .print-area .md a { color: var(--accent); text-decoration: underline; }
   /* スライドの PDF: 1枚を1ページ(16:9 の用紙。余白なし。用紙の大きさは app.js が #printPage に書く) */
   .print-area.slides-print .md .slide { width: 100vw; height: 100vh; aspect-ratio: auto; margin: 0; border: 0; border-radius: 0; box-shadow: none; break-after: page; }

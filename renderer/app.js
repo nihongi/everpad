@@ -1081,6 +1081,56 @@
     const cs = getComputedStyle(x), px = v => parseFloat(v) || 0;
     return x.getBoundingClientRect().height - px(cs.paddingTop) - px(cs.paddingBottom) - px(cs.borderTopWidth) - px(cs.borderBottomWidth);
   }
+  /* 画面の外のかたまりの高さを、本当の高さにしておく。
+     画面の外のかたまりは描くのを省き(content-visibility: auto)、高さは見積もり(1行分)なので、そのままだと初めてスクロールしたときに
+     かたまりを描くたびに全体の高さが変わり、スクロールバーのつまみをドラッグしているとマウスの位置からずれていく
+     (作り直すたびに見積もりに戻るので、検索などで作り直したあとにも起きる)。
+     作り直したあと、手の空いた時間に少しずつ、かたまりを一時的に描いて中身の高さを測り、仮の高さ(contain-intrinsic-size)にする。
+     測ったあとはまた省くので、画面の外を描き続けることはない。作り直したとき・幅が変わったときは測り直す(前の測り方はやめる) */
+  const cvTok = new WeakMap(), cvSel = new WeakMap();
+  const CV_SKIP = '.slide, .pe-tail, .pe-edit, .hv-open';
+  // 測っている途中なら、やめる(再生中に版ごとに作り直すときなど)
+  function cvStop(root) { const t = (cvTok.get(root) || 0) + 1; cvTok.set(root, t); return t; }
+  // 図と数式を描き終えてから(drawn。高さが変わるので)測る
+  const cvWatched = new WeakSet(), cvTimers = new WeakMap();
+  function cvAfter(root, sel, drawn) {
+    const tok = cvStop(root);
+    cvSel.set(root, sel);
+    // 画像を読み込むと、そのかたまりの高さが変わるので、少し待って測り直す(load は泡立たないので、捕まえる側で受ける)
+    if (!cvWatched.has(root)) {
+      cvWatched.add(root);
+      root.addEventListener('load', e => {
+        if (e.target.tagName !== 'IMG' || !cvSel.has(root)) return;
+        clearTimeout(cvTimers.get(root));
+        cvTimers.set(root, setTimeout(() => cvAfter(root, cvSel.get(root), null), 300));
+      }, true);
+    }
+    Promise.resolve(drawn).catch(() => {}).then(() => { if (cvTok.get(root) === tok) cvSettle(root, sel); });
+  }
+  function cvSettle(root, sel) {
+    const tok = cvStop(root);
+    const list = [...root.querySelectorAll(sel)].filter(x => !x.matches(CV_SKIP));
+    let i = 0;
+    const idle = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 300 }) : f => setTimeout(f, 30);
+    const step = () => {
+      if (cvTok.get(root) !== tok) return;
+      const end = performance.now() + 8;
+      while (i < list.length && performance.now() < end) {
+        const batch = list.slice(i, i + 40).filter(x => x.isConnected);
+        i += 40;
+        batch.forEach(x => x.classList.add('cv-measure'));
+        const hs = batch.map(hvInner);   // ここで、この分だけ配置を計算する
+        // auto は付けない(auto だと、ブラウザが前に描いたときの高さを覚えていればそちらを使い、幅が変わったあとも古い高さのままになる)。
+        // あとで高さが変わるとき(画像の読み込み・幅の変更・作り直し)は、測り直す
+        batch.forEach((x, k) => {
+          x.classList.remove('cv-measure');
+          if (hs[k] > 0) x.style.containIntrinsicSize = Math.round(hs[k] * 100) / 100 + 'px';
+        });
+      }
+      if (i < list.length) idle(step);
+    };
+    idle(step);
+  }
   function hvSizes(md, oldH, changed) {
     const kids = [...md.children], N = kids.length, M = oldH.length;
     const idx = changed.map(x => kids.indexOf(x)).filter(i => i >= 0);
@@ -1157,6 +1207,7 @@
         }
       }
       highlight(body, S.qText);
+      if (S.playing) cvStop(body); else cvAfter(body, ':scope > .md > *', lastHydrate);
     } else {
       const ranges = S.qText ? searchRanges(text, S.qText) : [];
       const lines = diffLines(text, op, ranges);
@@ -1171,6 +1222,7 @@
         // かたまりの中は改行でつなぎ、かたまりの境目は、かたまり(ブロック)の切れ目が改行になる
         body.innerHTML = '<div class="diff">' + chunks((a, b) => lines.slice(a, b).map((h, k) => '<span' + lineAttr(0, a + k, a + k + 1) + '>' + h + '</span>').join('\n')) + '</div>';
       }
+      if (S.playing) cvStop(body); else cvAfter(body, '.hck', null);
       const target = body.querySelector('ins, del') || body.querySelector('mark');
       if (target) target.scrollIntoView({ block: 'nearest' });
     }
@@ -2257,9 +2309,15 @@
       // 一度読んだ画像は、大きさを先に付けておく(作り直すたびに、読み込むまで高さが 0 になって、下の文やスクロールバーが跳ねないように。
       // 履歴の再生では版ごとに作り直す)。添付の名前は中身のハッシュなので、同じ名前なら同じ画像。
       // メモに書いた HTML の <img width> は、その大きさのまま(上書きしない)
+      // 縦横の比(--ar)も付ける: 幅を付けたまま高さの上限(max-height)で縮むと横に伸びるので、CSS で幅の上限を「高さの上限 × 縦横の比」までにする
       const sz = attSizes.get(img.dataset.att);
+      if (sz) img.style.setProperty('--ar', String(sz.w / sz.h));
       if (sz && !img.hasAttribute('width') && !img.hasAttribute('height')) { img.width = sz.w; img.height = sz.h; }
-      else img.addEventListener('load', () => { if (img.naturalWidth) attSizes.set(img.dataset.att, { w: img.naturalWidth, h: img.naturalHeight }); }, { once: true });
+      else img.addEventListener('load', () => {
+        if (!img.naturalWidth) return;
+        attSizes.set(img.dataset.att, { w: img.naturalWidth, h: img.naturalHeight });
+        img.style.setProperty('--ar', String(img.naturalWidth / img.naturalHeight));
+      }, { once: true });
       img.src = api.fileUrl(noteId, img.dataset.att);
     });
     // 添付の元のメモ(コピーして別のメモに貼ったとき、ファイルもコピーするため。画像は src からも分かる)
@@ -2930,6 +2988,24 @@
     highlight(pv, S.qText);
     peApplyRO();
     pvHold(pv, oldH, lastHydrate);
+    cvAfter(pv, ':scope > *', lastHydrate);
+  }
+  // 幅が変わると(ウィンドウの大きさ・サイドパネル)、かたまりの高さも変わるので測り直す
+  {
+    const widths = new WeakMap(), timers = new WeakMap();
+    const ro = new ResizeObserver(entries => {
+      for (const e of entries) {
+        const el = e.target, w = Math.round(e.contentRect.width);
+        if (!w || widths.get(el) === w) continue;
+        const first = !widths.has(el);
+        widths.set(el, w);
+        if (first || !cvSel.has(el)) continue;
+        clearTimeout(timers.get(el));
+        timers.set(el, setTimeout(() => cvAfter(el, cvSel.get(el), null), 300));
+      }
+    });
+    ro.observe($('preview'));
+    ro.observe($('hvBody'));
   }
   /* 作り直した直後は、見えていないかたまりの高さが仮の高さ(content-visibility の 1.6em)になり、画像(読み込み中)と図(描いている途中)
      にも高さが無いので、本文がずっと短くなる。最後のあたりまでスクロールしていると、スクロールの位置がその短さに合わせて縮み、
@@ -4400,6 +4476,8 @@
       box.querySelectorAll('img[data-att]').forEach(img => {
         if (!img.complete || !img.naturalWidth) { img.replaceWith(missingEl(img.alt)); return; }
         if (doc) { img.dataset.w = img.naturalWidth; img.dataset.h = img.naturalHeight; img.removeAttribute('src'); return; }
+        // 縦横の比(--ar): HTML に幅(<img width>)を書いた縦に長い画像が、高さの上限で横に伸びないように(styles.css の .md img.att-img)
+        img.style.setProperty('--ar', String(img.naturalWidth / img.naturalHeight));
         img.src = 'cid:' + img.dataset.att + '@everpad';
         img.removeAttribute('data-att');
       });
