@@ -39,7 +39,17 @@ const validId = id => typeof id === 'string' && ID_RE.test(id);
 /* 索引にタグ(フロントマターの tags)を持つ。無いメモには項目を作らない(索引を小さく保つ) */
 function setTags(e, text) { const t = core.tagsOf(text); if (t.length) e.tags = t; else delete e.tags; }
 /* 本文の文字数(改行を含まない。ステータスバーの「全体: N文字」と同じ数え方)。一覧の「文字数」の並べ替えに使う */
-function charLen(text) { let c = 0; for (const ch of text) if (ch.charCodeAt(0) !== 10) c++; return c; }
+// (for…of で1文字ずつ取り出すより速い数え方。サロゲートペアは1文字、対になっていないサロゲートも1文字で、for…of と同じ数になる)
+function charLen(text) {
+  let c = 0;
+  for (let i = 0; i < text.length; i++) {
+    const u = text.charCodeAt(i);
+    if (u === 10) continue;
+    if (u >= 0xDC00 && u <= 0xDFFF && i > 0) { const p = text.charCodeAt(i - 1); if (p >= 0xD800 && p <= 0xDBFF) continue; }
+    c++;
+  }
+  return c;
+}
 const validOp = o =>
   Array.isArray(o) && o.length === 4 &&
   Number.isInteger(o[0]) && o[0] >= 0 &&
@@ -419,6 +429,34 @@ class Store {
   }
   _entry(id) { const idx = this._idx; return idx && idx[id] ? idx[id] : null; }
   _stat(id) { try { const st = fs.statSync(path.join(this.dir, id + '.jsonl')); return { size: st.size, mtime: st.mtimeMs }; } catch (e) { return null; } }
+
+  /* 文字数を持たない索引(0.54 まで)のメモの本文(.md)を、いくつか同時に読んで、文字数を先に足しておく(listMeta の前に呼ぶ)。
+     listMeta は1つずつ読むので、メモが数千あると数秒かかる(Windows ではファイルを開くたびに待ち時間があり、それが大半)。
+     索引と履歴(.jsonl)の大きさ・更新時刻が合い、本文が履歴より新しいメモだけを足す。そのほか(読めないものも)は、
+     今までどおり listMeta が足すか読み直す。足した数を返す */
+  async fillLens(parallel) {
+    const idx = this._index();
+    const todo = Object.keys(idx).filter(id => idx[id] && typeof idx[id].len !== 'number' && validId(id));
+    if (!todo.length) return 0;
+    let next = 0, filled = 0;
+    const one = async id => {
+      const e = idx[id];
+      const j = await fs.promises.stat(path.join(this.dir, id + '.jsonl'));
+      if (!e || e.size !== j.size || e.mtime !== j.mtimeMs) return;
+      const m = await fs.promises.stat(path.join(this.dir, id + '.md'));
+      if (m.mtimeMs < j.mtimeMs) return;
+      const text = await fs.promises.readFile(path.join(this.dir, id + '.md'), 'utf8');
+      if (typeof e.len === 'number') return;   // 読んでいる間に保存して、足してあった
+      e.len = charLen(text);
+      filled++;
+    };
+    const worker = async () => {
+      while (next < todo.length) { const id = todo[next++]; try { await one(id); } catch (err) { /* listMeta に任せる */ } }
+    };
+    await Promise.all(Array.from({ length: Math.min(parallel || 16, todo.length) }, worker));
+    if (filled) this._dirty();
+    return filled;
+  }
 
   listMeta() {
     const idx = this._index();

@@ -381,9 +381,12 @@ async function moveToTrash(p) {
 /* ---------- 画面との通信 ---------- */
 function fromOurWindow(e) { return win && !win.isDestroyed() && e.sender === win.webContents; }
 
-ipcMain.handle('memo:load', e => {
+ipcMain.handle('memo:load', async e => {
   if (!fromOurWindow(e)) return null;
-  return { dir: store.dir, notes: store.listMeta() };   // 一覧用の軽い情報だけ(履歴は開くときに読む)
+  const s = store;
+  // 文字数を持たない索引(0.54 まで)なら、先に本文をいくつか同時に読んで足しておく(一覧は、今までどおり索引ができてから返す)
+  try { await s.fillLens(); } catch (err) { /* listMeta が1つずつ足す */ }
+  return { dir: s.dir, notes: s.listMeta() };   // 一覧用の軽い情報だけ(履歴は開くときに読む)
 });
 ipcMain.handle('memo:loadNote', (e, id) => {
   if (!fromOurWindow(e)) return null;
