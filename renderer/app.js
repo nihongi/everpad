@@ -1859,8 +1859,15 @@
   const frCanReplace = () => S.mode === 'edit' && !isRO(cur());
   function frShow() {
     const on = S.frOpen, repl = frCanReplace(), hist = S.mode === 'history';
+    // 検索のバーは本文の上にあるので、閉じると本文の表示の上端が上がり、見ていた所(見つけた所)が上にずれる。
+    // 上がった分だけ戻して、見ていた所を画面の同じ高さに残す。開くときは、今までどおり本文を下に押す
+    // (同じように戻すと、メモの最初の方を見ているとき、そこがバーの下に隠れる)
+    const sc = hist ? $('hvBody') : S.mode === 'preview' ? $('preview') : $('editor');
+    const top0 = sc.getBoundingClientRect().top;
     $('frbar').hidden = !on;
     $('frReplRow').hidden = !repl;
+    const dy = sc.getBoundingClientRect().top - top0;
+    if (dy < 0 && sc.clientHeight) sc.scrollTop += dy;
     $('frHistNav').hidden = !hist;
     $('frRe').disabled = hist;
     $('frRe').title = T(hist ? 'frReHistTitle' : 'frReTitle');
