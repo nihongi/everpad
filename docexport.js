@@ -69,11 +69,60 @@ function diagramNode(n) {
   const png = n.attrs['data-png'] || '';
   return { t: 'diagram', src: n.attrs['data-src'] || '', png: /^[A-Za-z0-9+/]+={0,2}$/.test(png) ? png : '', w: +n.attrs['data-w'] || 0, h: +n.attrs['data-h'] || 0 };
 }
+const blankInline = x => x.t === 'text' && !x.v.trim();
 function inlinesOf(nodes) {
   const out = [];
+  let afterList = false;
   for (const n of nodes) {
-    if (n.text != null) { if (n.text) out.push({ t: 'text', v: n.text.replace(/\r?\n/g, ' ') }); continue; }
+    const at = out.length;
+    if (inlineNode(n, out)) { afterList = true; continue; }
+    // 箇条書きのあとに続く文は、改行してから
+    if (afterList && out.slice(at).some(x => !blankInline(x))) { if (out[at].t !== 'br') out.splice(at, 0, { t: 'br' }); afterList = false; }
+  }
+  return out;
+}
+/* 文の中の箇条書き(表のセルに書いた <ul>・<ol>。セルは1つの段落なので、かたまりの形では書き出せない):
+   項目ごとに改行し、行の頭に印(•。入れ子は ◦・–)か番号を付ける。前に文があれば、改行してから */
+// (LaTeX の英語の文書のフォント Latin Modern にもある文字。▪ や ‣ は無い)
+const LIST_MARKS = ['•', '◦', '–'];
+function romanOf(k) {
+  let s = '';
+  for (const [v, r] of [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']]) while (k >= v) { s += r; k -= v; }
+  return s;
+}
+function olMark(k, type) {
+  if ((type === 'a' || type === 'A') && k >= 1) { let s = ''; for (let x = k; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(97 + (x - 1) % 26) + s; return (type === 'A' ? s.toUpperCase() : s) + '.'; }
+  if ((type === 'i' || type === 'I') && k >= 1 && k < 4000) return (type === 'I' ? romanOf(k).toUpperCase() : romanOf(k)) + '.';
+  return k + '.';
+}
+function listInlines(n, depth) {
+  const out = [];
+  const ordered = n.tag === 'ol', start = parseInt(n.attrs.start, 10);
+  let k = Number.isFinite(start) ? start : 1;
+  for (const li of n.children.filter(c => c.tag === 'li')) {
+    const own = [], nested = [];
+    for (const c of li.children) (c.tag === 'ul' || c.tag === 'ol' ? nested : own).push(c);
+    const body = inlinesOf(own);
+    while (body.length && blankInline(body[0])) body.shift();
+    if (body.length && body[0].t === 'text') body[0] = { t: 'text', v: body[0].v.replace(/^\s+/, '') };
+    if (out.length) out.push({ t: 'br' });
+    out.push({ t: 'text', v: (ordered ? olMark(k++, n.attrs.type) : LIST_MARKS[Math.min(depth, LIST_MARKS.length - 1)]) + ' ' }, ...body);
+    for (const m of nested) { const sub = listInlines(m, depth + 1); if (sub.length) out.push({ t: 'br' }, ...sub); }
+  }
+  return out;
+}
+// 1つの要素を文の中の要素にして out に足す。箇条書き(<ul>・<ol>)だったときは true
+function inlineNode(n, out) {
+  {
+    if (n.text != null) { if (n.text) out.push({ t: 'text', v: n.text.replace(/\r?\n/g, ' ') }); return false; }
     const tag = n.tag;
+    if (tag === 'ul' || tag === 'ol') {
+      const items = listInlines(n, 0);
+      if (!items.length) return false;
+      if (out.some(x => !blankInline(x)) && out[out.length - 1].t !== 'br') out.push({ t: 'br' });
+      out.push(...items);
+      return true;
+    }
     if (hasClass(n, 'math')) out.push(mathNode(n, hasClass(n, 'math-display')));
     else if (tag === 'sup' && hasClass(n, 'fnref')) {
       const a = n.children.find(x => x.tag === 'a' && x.attrs['data-fn']);
@@ -94,7 +143,7 @@ function inlinesOf(nodes) {
     } else if (tag === 'input') out.push({ t: 'check', on: 'checked' in n.attrs });
     else out.push(...inlinesOf(n.children));
   }
-  return out;
+  return false;
 }
 const blank = c => c.every(x => x.t === 'text' && !x.v.trim());
 /* 文中の要素の並びを段落にする。文中の $$…$$(独立した行の数式)は、段落を分けて数式のブロックにする */
