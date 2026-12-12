@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に、言語ごとに貼り付けます。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.55.1(「この版の新機能」は、この版の内容です。Store の更新を見送った版があるときは、次の更新の「この版の新機能」に、この版より後の変更をまとめて書きます)
+Store に出ている版: 0.56.0(「この版の新機能」は、この版の内容です。Store の更新を見送った版があるときは、次の更新の「この版の新機能」に、この版より後の変更をまとめて書きます)
 
 ---
 
@@ -52,6 +52,7 @@ EverPad は、直感的に使えて、すべてを記録するメモ帳です。
 ■ 残す・渡す  
 ・メモは、選んだフォルダに普通のファイルとして保存します。バックアップはフォルダをコピーするだけです。仕事用と個人用など、保存先フォルダを分けて切り替えることもできます。  
 ・印刷、PDF、HTML、MHTML、AsciiDoc、Word 文書(.docx)、LaTeX(.tex)、テキストファイルに書き出せます。Word では見出しのスタイルが付き、数式は Word で編集できる数式に、図は画像になります。LaTeX では数式を書いたまま渡せるので、論文やレポートの原稿にそのまま使えます。  
+・GitHub などで見やすい Markdown のファイルにも書き出せます。画像と添付ファイルは、選んだものを別のファイルとして一緒に保存します。  
 ・メモを --- の行で分けると、スライドになります。全画面のスライドショーで発表したり、HTML・PDF・PowerPoint に書き出したりできます。PowerPoint では、数式も PowerPoint の数式として編集できます。  
 ・テキストファイルを、メモとして取り込めます。  
 ・EverPad アーカイブ(.everpad)には、メモの本文・すべての履歴・添付ファイルがまとめて入ります。別のパソコンへの引っ越しや受け渡しに使えます。  
@@ -66,9 +67,12 @@ EverPad はオープンソース(MIT ライセンス)です。ソースコード
 
 ### この版の新機能(1,500 文字まで)
 
-・プレビューで、ウィンドウの高さの7割ほどを超える縦に長い画像が、横に伸びて表示されていたのを直しました。表のセル・スライド・印刷・PDF と、書き出した HTML・MHTML でも、縦横の比を保って表示します。
-・長いメモのプレビューや履歴の表示で、スクロールバーのつまみをドラッグすると、特に検索のあとで、つまみがマウスの位置からずれていくことがあったのを直しました。
-・ヘルプに、画像を表示する大きさと、<img src="attach:…" width="300"> で大きさを決める書き方を書きました。
+・「ファイル」→「エクスポート」→「Markdown…」で、メモを GitHub などほかのソフトで使える Markdown のファイルに保存できるようになりました。画像と添付ファイルも、選んだものを別のファイルとして一緒に書き出せます。入れるフォルダも選べます。
+・書き出すときに、段落の中の改行、結合したセルのある表、行列などの数式を、GitHub などで見やすい書き方に変えられます。書いたままにすることもできます。元のメモは変わりません。
+・表のセルの中に <ul> や <ol> で書いた箇条書きを、Word・PowerPoint・AsciiDoc・LaTeX に、1項目ずつ改行して書き出すようにしました。
+・プレビューで検索のバーを閉じても、見ていた所が動かないようにしました。
+・ヘルプと数式エディタに、$\mathrm{CO_2}$ のような、GitHub と同じ化学式の書き方を足しました。
+・0.54 以前に作った保存先を初めて開くときに、メモの一覧が出るまでの時間を短くしました。
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
 
@@ -80,7 +84,7 @@ EverPad はオープンソース(MIT ライセンス)です。ソースコード
 6. 検索と置換(正規表現にも対応)
 7. 画像の貼り付けとファイルの添付。Web ページ・Word・Excel からコピーした文書は、整形を保って Markdown で貼り付け
 8. 他のメモへのリンク、ブラウザからドロップしたページへのリンク、フォルダで整理できるブックマーク
-9. 印刷と、PDF・HTML・MHTML・AsciiDoc・Word・LaTeX への書き出し。--- で分けたスライドのスライドショーと、PowerPoint への書き出し
+9. 印刷と、PDF・HTML・MHTML・AsciiDoc・Word・LaTeX・Markdown への書き出し。--- で分けたスライドのスライドショーと、PowerPoint への書き出し
 10. 履歴と添付ファイルごと移せる EverPad アーカイブ
 11. メモは選んだフォルダに普通のファイルとして保存。テーマごとに保存先を切り替えられ、OneDrive などで複数のパソコンから共有もできます
 12. アカウント不要、インターネットに接続しない
@@ -106,7 +110,7 @@ Copyright (c) 2026 Nobuyoshi NIHONGI
 - プライバシーポリシーの URL: https://github.com/nihongi/everpad/blob/master/PRIVACY.md
 - Web サイト: https://github.com/nihongi/everpad/
 - サポートの連絡先: https://github.com/nihongi/everpad/issues
-- スクリーンショット: 1 枚以上が必要です(1366×768 以上を推奨)。Store には store/screenshots の ja-1〜ja-7 を、この順で載せています(プレビュー、履歴、履歴すべてからの検索、数式エディタ、図エディタ、ダークモードの「テキスト」表示、ブックマーク)。
+- スクリーンショット: 1 枚以上が必要です(1366×768 以上を推奨)。Store には store/screenshots の ja-1〜ja-7 を、この順で載せています(プレビュー、履歴、「履歴から検索」での検索、数式エディタ、図エディタ、ダークモードの「テキスト」表示、ブックマーク)。
 
 ---
 
@@ -155,6 +159,7 @@ LOOK BACK
 KEEP AND SHARE  
 • Notes are saved as ordinary files in a folder you choose. Backing up is just copying the folder. You can also keep separate folders, for example for work and personal notes, and switch between them.  
 • Print, or export to PDF, HTML, MHTML, AsciiDoc, Word (.docx), LaTeX (.tex) or a text file. Word documents get heading styles, formulas become Word equations you can edit, and diagrams become images. LaTeX files keep formulas exactly as written, ready for papers and reports.  
+• Export a note as Markdown that looks right on GitHub, with the images and attachments you choose saved as separate files.  
 • Split a note with --- lines to make slides. Present them as a full-screen slideshow, or export them to HTML, PDF or PowerPoint, where formulas become PowerPoint equations you can edit.  
 • Import text files as notes.  
 • An EverPad archive (.everpad) holds a note's text, its whole history and its attachments, for moving notes to another PC or sharing them.  
@@ -169,9 +174,12 @@ EverPad is open source (MIT License). The source code is at https://github.com/n
 
 ### What's new in this version (up to 1,500 characters)
 
-• Tall images no longer stretch sideways: in the preview, an image taller than about 70% of the window was shown stretched sideways. It now keeps its proportions, also in table cells, slides, printouts and PDF, and in exported HTML and MHTML.
-• In a long note, dragging the scrollbar of the preview or the history could make the thumb drift away from the mouse, especially after a search. The thumb now follows the mouse.
-• The help now explains how big images are shown, and how to choose the size with <img src="attach:…" width="300">.
+• File > Export > Markdown… saves a note as a Markdown file for GitHub and other apps. The images and attachments you choose are saved with it as separate files, in a folder you can also choose.
+• When exporting, line breaks inside paragraphs, tables with merged cells, and formulas such as matrices can be rewritten so that they look right on GitHub and in other apps. You can also keep the text as written. The note itself does not change.
+• Bulleted and numbered lists written with <ul> or <ol> in a table cell are now exported to Word, PowerPoint, AsciiDoc and LaTeX with one item per line.
+• Closing the find bar no longer moves the text you were looking at in the preview.
+• The help and the formula editor now also show the way chemical formulas are written on GitHub, such as $\mathrm{CO_2}$.
+• The note list appears faster the first time you open a data folder made with version 0.54 or earlier.
 
 ### Product features (up to 20, up to 200 characters each)
 
@@ -183,7 +191,7 @@ EverPad is open source (MIT License). The source code is at https://github.com/n
 6. Find and replace, with regular expressions
 7. Paste images and attach files, and paste formatted text from web pages, Word and Excel as Markdown
 8. Links between notes, links to web pages dropped from the browser, and bookmarks you can sort into folders
-9. Print and export to PDF, HTML, MHTML, AsciiDoc, Word and LaTeX; slides split with --- lines, shown as a slideshow or exported to PowerPoint
+9. Print and export to PDF, HTML, MHTML, AsciiDoc, Word, LaTeX and Markdown; slides split with --- lines, shown as a slideshow or exported to PowerPoint
 10. EverPad archives that move a note with its history and attachments
 11. Notes saved as ordinary files in folders you choose: switch folders by theme, and share them between computers through OneDrive or similar
 12. No account, and no internet connection
@@ -209,4 +217,4 @@ Copyright (c) 2026 Nobuyoshi NIHONGI
 - Privacy policy URL: https://github.com/nihongi/everpad/blob/master/PRIVACY.md
 - Website: https://github.com/nihongi/everpad/
 - Support contact info: https://github.com/nihongi/everpad/issues
-- Screenshots: at least one is required (1366×768 or larger is recommended). The Store shows en-1 to en-7 from store/screenshots, in this order (preview, history, search in the entire history, formula editor, diagram editor, Text view in dark mode, bookmarks).
+- Screenshots: at least one is required (1366×768 or larger is recommended). The Store shows en-1 to en-7 from store/screenshots, in this order (preview, history, Search history, formula editor, diagram editor, Text view in dark mode, bookmarks).
