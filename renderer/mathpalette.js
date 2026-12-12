@@ -45,6 +45,7 @@
     { id: 'chem', ja: '化学', en: 'Chemistry', items: [
       '\\ce{}', '\\ce{H2O}', '\\ce{CO2}', '\\ce{A + B -> C}', '\\ce{A <=> B}', '\\ce{A <- B}', '\\ce{A ->[\\Delta] B}',
       '\\ce{Cu^{2+}}', '\\ce{SO4^{2-}}', '\\ce{e-}', '\\ce{H2O(l)}', '\\ce{NaCl(aq)}', '\\ce{CO2 ^}', '\\ce{AgCl v}',
+      '\\mathrm{}', '\\mathrm{H_2O}', '\\mathrm{CO_2}', '\\mathrm{Cu^{2+}}', '\\mathrm{SO_4^{2-}}', '\\mathrm{A + B \\rightarrow C}', '\\mathrm{A \\rightleftharpoons B}',
       '\\pu{}', '\\pu{1.0 mol/L}', '\\pu{25 ^\\circ C}', '\\pu{100 kJ/mol}'
     ] }
   ];
@@ -108,6 +109,7 @@
     ] },
     { ja: '化学', en: 'Chemistry', items: [
       ['化学反応式', 'Chemical equation', '\\ce{2H2 + O2 -> 2H2O}'],
+      ['化学反応式(GitHub)', 'Equation (GitHub)', '\\mathrm{2H_2 + O_2 \\rightarrow 2H_2O}'],
       ['化学平衡', 'Equilibrium', '\\ce{N2 + 3H2 <=> 2NH3}'],
       ['イオン', 'Ions', '\\ce{Cu^{2+} + 2e- -> Cu}'],
       ['単位', 'Units', '\\pu{9.8 m/s^2}']
