@@ -23,6 +23,7 @@ const { spawn } = require('child_process');
 const pageexport = require('./pageexport');
 const docexport = require('./docexport');
 const mdImages = require('./mdimages');
+const mdExport = require('./mdexport');
 // インポートした Markdown の画像で、メモができたら添付にするもの(合言葉 → [{ path, name, id }])。readTextFile が作り、import:images で使う
 const pendingImportImages = new Map();
 const pptxexport = require('./pptxexport');
@@ -554,6 +555,7 @@ ipcMain.handle('note:menu', (e, title, ro, bm) => {
       { label: T(bm ? 'nmBmRemove' : 'nmBmAdd'), enabled: dirSt.mode !== 'ro', click: pick('bookmark') },
       { label: T('mExportMenu'), submenu: [
         { label: T('mExportText'), click: pick('exportText') },
+        { label: T('mExportMd'), click: pick('exportMd') },
         { label: T('mExportPdf'), click: pick('exportPdf') },
         { label: T('mExportHtml'), click: pick('exportHtml') },
         { label: T('mExportMhtml'), click: pick('exportMhtml') },
@@ -1024,6 +1026,79 @@ ipcMain.handle('export:text', async (e, title, text) => {
     fs.writeFileSync(r.filePath, String(text).replace(/\n/g, '\r\n'), 'utf8');
     rememberDir('export', r.filePath);
     return { status: 'saved', path: r.filePath };
+  } catch (err) { return { status: 'failed' }; }
+});
+
+/* ---------- Markdown のエクスポート ----------
+   本文を GitHub などで見やすい Markdown にし、添付もファイルとして出す(変換と書き込みは mdexport.js)。
+   画面の窓(app.js の exportMd)で、書き出す添付・添付を入れる場所・書き方を変えるかを選ぶ。書き出すファイルとフォルダは、
+   ここ(mdx)だけが持ち、画面からは「参照…」で出す窓を通してだけ変えられる。
+   mdx: { id: メモ, text: 本文, refs: 本文の添付, file: .md のパス, asked: 上書きを確かめたパス, other: 別のフォルダ } */
+let mdx = null;
+const isDir = d => { try { return typeof d === 'string' && !!d && fs.statSync(d).isDirectory(); } catch (e) { return false; } };
+ipcMain.handle('mdx:open', (e, id, title, text) => {
+  if (!fromOurWindow(e) || !validId(id) || typeof text !== 'string' || text.length > 50 * 1024 * 1024) return null;
+  const o = readConfig().mdExport || {};
+  const name = (String(title || '').replace(/[\\/:*?"<>|\r\n\t]/g, '_').trim().slice(0, 80) || APP_NAME) + '.md';
+  const refs = mdExport.attachments(text);
+  mdx = { id: id, text: text, refs: refs, file: path.join(exportStartDir(), name), asked: '', other: isDir(o.other) ? o.other : '' };
+  const size = fid => { try { return fs.statSync(store.attachmentPath(id, fid)).size; } catch (err) { return null; } };   // 無ければ null
+  return {
+    place: o.place === 'other' && mdx.other ? 'other' : 'sub', sub: mdExport.cleanSub(o.sub) || 'images', compat: o.compat !== false,
+    files: refs.map(r => ({ id: r.id, name: r.name || mdExport.fileName(r), image: r.image, size: size(r.id) }))
+  };
+});
+ipcMain.handle('mdx:pick', async (e, what) => {
+  if (!fromOurWindow(e) || !mdx) return false;
+  const st = mdx;
+  if (what === 'dir') {
+    const r = await dialog.showOpenDialog(win, { title: T('mdxPickDir'), defaultPath: st.other || path.dirname(st.file), properties: ['openDirectory', 'createDirectory'] });
+    if (r.canceled || !r.filePaths.length) return false;
+    st.other = r.filePaths[0];
+    return true;
+  }
+  const r = await dialog.showSaveDialog(win, { title: T('mdxTitle'), defaultPath: st.file, filters: [{ name: 'Markdown', extensions: ['md', 'markdown'] }] });
+  if (r.canceled || !r.filePath) return false;
+  st.file = path.extname(r.filePath) ? r.filePath : r.filePath + '.md';
+  st.asked = r.filePath;   // 上書きしてよいかは、いまの窓が確かめている
+  return true;
+});
+/* 添付を入れるフォルダ。{ dir, error }。error: 'sub'(名前が使えない)・'other'(選んでいない)・'drive'(相対パスが作れない) */
+function mdxDir(place, sub) {
+  if (place === 'other') {
+    if (!isDir(mdx.other)) return { dir: '', error: 'other' };
+    return { dir: mdx.other, error: mdExport.relUrl(mdx.file, mdx.other, 'x') == null ? 'drive' : '' };
+  }
+  const s = mdExport.cleanSub(sub);
+  return s ? { dir: path.join(path.dirname(mdx.file), ...s.split('/')), error: '' } : { dir: '', error: 'sub' };
+}
+// 窓に出すもの: 書き出すファイル、別のフォルダ、誤り、本文での書き方の例(fileId の添付)
+ipcMain.handle('mdx:view', (e, place, sub, fileId) => {
+  if (!fromOurWindow(e) || !mdx) return null;
+  const d = mdxDir(place, sub), ref = mdx.refs.find(r => r.id === fileId);
+  let example = '';
+  if (!d.error && ref) example = mdExport.relUrl(mdx.file, d.dir, mdExport.fileNames([ref], d.dir).get(ref.id));
+  return { file: mdx.file, other: mdx.other, error: d.error, example: example };
+});
+ipcMain.handle('mdx:save', async (e, o) => {
+  if (!fromOurWindow(e) || !mdx || !o || !Array.isArray(o.ids)) return { status: 'failed' };
+  const st = mdx, d = mdxDir(o.place, o.sub);
+  const refs = st.refs.filter(r => o.ids.includes(r.id) && store.attachmentPath(st.id, r.id));
+  if (refs.length && d.error) return { status: 'failed' };
+  if (st.file !== st.asked && fs.existsSync(st.file)) {
+    const r = await dialog.showMessageBox(win, { type: 'warning', title: APP_NAME, noLink: true, buttons: [T('mdxReplace'), T('cancel')], defaultId: 1, cancelId: 1,
+      message: T('mdxExists', { name: path.basename(st.file) }), detail: st.file });
+    if (r.response !== 0) return { status: 'cancelled' };
+  }
+  try {
+    const n = mdExport.write({ text: st.text, file: st.file, compat: o.compat === true, refs: refs, all: st.refs, dir: d.dir, source: fid => store.attachmentPath(st.id, fid) });
+    rememberDir('export', st.file);
+    try {
+      const c = readConfig();
+      c.mdExport = { place: o.place === 'other' ? 'other' : 'sub', sub: mdExport.cleanSub(o.sub) || 'images', other: st.other, compat: o.compat === true };
+      writeConfig(c);
+    } catch (err) { /* 覚えられなくても動く */ }
+    return { status: 'saved', path: st.file, count: n };
   } catch (err) { return { status: 'failed' }; }
 });
 
@@ -1594,6 +1669,7 @@ function buildMenu() {
         { label: T('mImport'), accelerator: A('import'), enabled: dirSt.mode !== 'ro', click: pickImport },
         { label: T('mExportMenu'), submenu: [
           { label: T('mExportText'), accelerator: A('export'), click: () => send('export') },
+          { label: T('mExportMd'), accelerator: A('markdown'), click: () => send('markdown') },
           { label: T('mExportPdf'), accelerator: A('pdf'), click: () => send('pdf') },
           { label: T('mExportHtml'), accelerator: A('html'), click: () => send('html') },
           { label: T('mExportMhtml'), accelerator: A('mhtml'), click: () => send('mhtml') },

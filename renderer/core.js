@@ -195,7 +195,7 @@ const FN_DEF_RE = /^ {0,3}\[\^([^\]\s]+)\]:[ \t]?(.*)$/;
 const BLOCK_START_RE = /^\s*(?:#{1,6}(?:\s|$)|>|[-*+]\s|\d{1,9}[.)]\s|`{3,}|~{3,}|\$\$|\\\[|([-*_])(?:\s*\1){2,}\s*$)/;
 let FN = null;   // md() の間だけ: { defs: Map(名前 → { lines, n, refs }), order: [注], count }
 function footnoteDefs(lines) {
-  const defs = new Map();
+  const defs = new Map(), spans = [];   // spans: 定義の場所 { from, to(終わりの次の行), label, lines }(mdexport.js が使う)
   let fence = null;
   for (let i = 0; i < lines.length; i++) {
     const ln = lines[i];
@@ -219,10 +219,11 @@ function footnoteDefs(lines) {
     }
     const key = esc(m[1]).toLowerCase();
     if (!defs.has(key)) defs.set(key, { lines: body, n: 0, refs: 0 });
+    spans.push({ from: i, to: j, label: m[1], lines: body.slice() });
     for (let k = i; k < j; k++) lines[k] = '';
     i = j - 1;
   }
-  return { defs: defs, order: [], count: 0 };
+  return { defs: defs, order: [], count: 0, spans: spans };
 }
 /* 文中の [^名前](esc() のあとの文字)。定義があれば上付きの番号のリンク、無ければ null */
 function footnoteRef(label) {
@@ -2534,5 +2535,5 @@ function diagramInsert(text, after, src) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { tableCaption, tableGrid, tableAnchor, tableSpan, tableNav, splitRow, diagramNorm, diagramFence, diagramBlock, diagramLines, diagramReplace, diagramInsert, inlineMathSpans, blockRanges, mathBlockParts, mathAt, mathInBlock, mathInline, mathInsert, mathReplace, emptyBraceAt, blockInsert, tableRowParse, tableRowBuild, tableAt, tableCell, tableEdit, tableInsert, tableInsertAfter, tableCaret, tableCellPos, caretFromRendered, cellEscape, cellLines, chunkLines, historyCounter, joinPieces, pieceSpans, emojiSuggest, emojiQueryAt, setMdLang, newlineEdit, indentEdit, tabEdit, inFenceAt, changeEnd, macKeys, esc, applyOp, ChunkText, makeOp, textAt, inline, md, slidesOn, lineToY, yToLine, anchorAt, escRe, matchRanges, markPieces, diffLines, snippetOf, searchLatest, searchHistory, cursorInfo, selectionInfo, textStats, formatLines, inlineFormat, noteLinkAt, linkText, pushRecent, SEARCH_HIST_MAX, pushSearch, searchSuggest, headingSlug, titleOf, frontMatter, frontMatterLines, frontMatterInsert, tagsOf, fmScalar, fmItems, fmText, docMeta, titleBlockHtml, docOpts, pageSizeCss, tocHtml, tagKey, tagHit, hasTags, parseQuery, tagFilter, hasTagQuery, tagTypingAt, tagSuggest, tagToken, fmKeySpans, searchRanges, isImageName, attachName, attachMarkup, attachRefs, removeAttachRefs, buildRe, expandRepl, findAll, findFrom, replaceAllText };
+  module.exports = { inlineDollars, mathBlock, splitRaw, isDelim, FENCE_OPEN, FENCE_OPEN_RE, fenceCloses, htmlBlockStart, listCont, footnoteDefs, BLOCK_START_RE, ESCAPE_RE, HTML_TOKEN_RE, NOTE_LINK_RE, tableCaption, tableGrid, tableAnchor, tableSpan, tableNav, splitRow, diagramNorm, diagramFence, diagramBlock, diagramLines, diagramReplace, diagramInsert, inlineMathSpans, blockRanges, mathBlockParts, mathAt, mathInBlock, mathInline, mathInsert, mathReplace, emptyBraceAt, blockInsert, tableRowParse, tableRowBuild, tableAt, tableCell, tableEdit, tableInsert, tableInsertAfter, tableCaret, tableCellPos, caretFromRendered, cellEscape, cellLines, chunkLines, historyCounter, joinPieces, pieceSpans, emojiSuggest, emojiQueryAt, setMdLang, newlineEdit, indentEdit, tabEdit, inFenceAt, changeEnd, macKeys, esc, applyOp, ChunkText, makeOp, textAt, inline, md, slidesOn, lineToY, yToLine, anchorAt, escRe, matchRanges, markPieces, diffLines, snippetOf, searchLatest, searchHistory, cursorInfo, selectionInfo, textStats, formatLines, inlineFormat, noteLinkAt, linkText, pushRecent, SEARCH_HIST_MAX, pushSearch, searchSuggest, headingSlug, titleOf, frontMatter, frontMatterLines, frontMatterInsert, tagsOf, fmScalar, fmItems, fmText, docMeta, titleBlockHtml, docOpts, pageSizeCss, tocHtml, tagKey, tagHit, hasTags, parseQuery, tagFilter, hasTagQuery, tagTypingAt, tagSuggest, tagToken, fmKeySpans, searchRanges, isImageName, attachName, attachMarkup, attachRefs, removeAttachRefs, buildRe, expandRepl, findAll, findFrom, replaceAllText };
 }

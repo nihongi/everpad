@@ -4364,6 +4364,7 @@
     else if (name === 'props') showProps();
     else if (name === 'readonly') { if (S.active) toggleReadOnly(S.active); }
     else if (name === 'export') exportNote();
+    else if (name === 'markdown') exportMd();
     else if (name === 'archive') exportArchive();
     else if (name === 'print') printNote('print');
     else if (name === 'pdf' || name === 'slidespdf') printNote(name);
@@ -4734,6 +4735,7 @@
     if (!n) { toast(T('loadFailed')); return; }
     if (action === 'props') showProps(n);
     else if (action === 'exportText') exportNote(n);
+    else if (action === 'exportMd') exportMd(n);
     else if (action === 'exportPdf') printNote('pdf', n);
     else if (action === 'exportHtml') exportPage('html', n);
     else if (action === 'exportMhtml') exportPage('mhtml', n);
@@ -5833,6 +5835,116 @@
     try { r = await api.exportText(shownTitle(titleOf(text)), text); } catch (e) { r = { status: 'failed' }; }
     if (r && r.status === 'saved') toast(T('expDone', { path: r.path }));
     else if (r && r.status === 'failed') toast(T('expFailed'));
+  }
+
+  /* Markdown としてエクスポート: 書き出す添付(1つずつ選べる)・添付を入れる場所・書き方を変えるかを選ぶ窓。
+     書き出すファイルとフォルダは main.js が持つ(mdx:*)。添付の選択は覚えず、いつもすべて選んで始める(前に外したことを忘れて、
+     画像の抜けたまま公開しないように)。場所と書き方は覚える */
+  async function exportMd(target) {
+    const n = target || cur();
+    if (!n) return;
+    const N = n.ops.length, k = !target && S.mode === 'history' ? Math.max(0, Math.min(N, S.rev)) : N;
+    const text = k === N ? n.text : textAt(n, k);
+    let st = null;
+    try { st = await api.mdxOpen(n.id, shownTitle(titleOf(text)), text); } catch (e) { st = null; }
+    if (!st) { toast(T('expFailed')); return; }
+    const box = el('div', 'mdx');
+    const btn = (label, cls) => { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), label); b.type = 'button'; return b; };
+    const check = (type, name) => { const c = document.createElement('input'); c.type = type; if (name) c.name = name; return c; };
+    // 書き出すファイル
+    const fileRow = el('div', 'mdx-row'), filePath = el('span', 'mdx-path'), filePick = btn(T('mdxBrowse'));
+    fileRow.append(el('span', 'mdx-label', T('mdxFile')), filePath, filePick);
+    box.append(fileRow);
+    // 添付
+    const usable = st.files.filter(f => f.size != null), on = new Set(usable.map(f => f.id));
+    const head = el('label', 'mdx-check'), all = check('checkbox'), count = el('span', 'mdx-count');
+    head.append(all, el('span', '', T('mdxAttach')), count);
+    box.append(head);
+    const part = el('div', 'mdx-part'), boxes = [];
+    if (st.files.length) {
+      const ul = el('ul', 'mdx-files');
+      for (const f of st.files) {
+        const li = el('li'), lab = el('label'), c = check('checkbox');
+        c.disabled = f.size == null;
+        let pic;
+        if (f.image && f.size != null) { pic = document.createElement('img'); pic.src = api.fileUrl(n.id, f.id); pic.alt = ''; pic.loading = 'lazy'; } else pic = el('span', 'mdx-ext', (f.id.split('.')[1] || '?').toUpperCase());
+        const nm = el('span', 'mdx-name', f.name);
+        nm.title = f.name;
+        lab.append(c, pic, nm, el('span', 'mdx-size', f.size == null ? T('mdxMissing') : fmtSize(f.size)));
+        c.addEventListener('change', () => { if (c.checked) on.add(f.id); else on.delete(f.id); update(); });
+        boxes.push({ c: c, id: f.id });
+        if (f.size == null) li.classList.add('off');
+        li.append(lab); ul.append(li);
+      }
+      part.append(ul);
+    } else part.append(el('div', 'set-hint', T('mdxNoAttach')));
+    const left = el('div', 'set-hint');
+    part.append(left);
+    // 添付を入れる場所
+    const place = el('div', 'mdx-place'), rs = check('radio', 'mdxPlace'), ro = check('radio', 'mdxPlace');
+    const sub = check('text'), other = el('span', 'mdx-path'), dirPick = btn(T('mdxBrowse'));
+    sub.value = st.sub; sub.maxLength = 200; sub.spellcheck = false; sub.setAttribute('aria-label', T('mdxSub'));
+    (st.place === 'other' ? ro : rs).checked = true;
+    const r1 = el('div', 'mdx-row'), l1 = el('label'), r2 = el('div', 'mdx-row'), l2 = el('label');
+    l1.append(rs, el('span', '', T('mdxSub'))); r1.append(l1, sub);
+    l2.append(ro, el('span', '', T('mdxOther'))); r2.append(l2, other, dirPick);
+    const ex = el('div', 'mdx-ex');
+    ex.setAttribute('role', 'status');
+    place.append(r1, r2, ex);
+    part.append(place);
+    box.append(part);
+    // 書き方
+    const cl = el('label', 'mdx-check'), compat = check('checkbox'), ct = el('span', 'set-txt');
+    compat.checked = st.compat;
+    ct.append(el('span', '', T('mdxCompat')), el('span', 'set-hint', T('mdxCompatHint')));
+    cl.append(compat, ct);
+    box.append(cl);
+    const foot = el('div', 'mdx-foot'), cancel = btn(T('cancel')), ok = btn(T('mdxOk'), 'primary');
+    foot.append(cancel, ok);
+    let tok = 0, busy = false;
+    async function update() {
+      const sel = usable.filter(f => on.has(f.id));
+      all.checked = sel.length > 0 && sel.length === usable.length;
+      all.indeterminate = sel.length > 0 && sel.length < usable.length;
+      all.disabled = !usable.length;
+      for (const b of boxes) b.c.checked = on.has(b.id);
+      count.textContent = usable.length ? T('mdxCount', { n: sel.length, all: usable.length, size: fmtSize(sel.reduce((a, f) => a + f.size, 0)) }) : '';
+      // 外した添付(と、見つからない添付)が本文でどうなるか
+      left.textContent = sel.length < st.files.length ? T(compat.checked ? 'mdxLeftText' : 'mdxLeftRef') : '';
+      for (const x of [rs, ro]) x.disabled = !sel.length;
+      sub.disabled = !sel.length || !rs.checked;
+      dirPick.disabled = !sel.length || !ro.checked;
+      place.classList.toggle('off', !sel.length);
+      const my = ++tok;
+      const v = await api.mdxView(ro.checked ? 'other' : 'sub', sub.value, sel.length ? sel[0].id : '');
+      if (my !== tok || !v) return;
+      filePath.textContent = filePath.title = v.file;
+      other.textContent = other.title = v.other || T('mdxOtherNone');
+      other.classList.toggle('none', !v.other);
+      const bad = sel.length > 0 && !!v.error;
+      ex.classList.toggle('bad', bad);
+      ex.textContent = !sel.length ? '' : bad ? T('mdxErr_' + v.error) : T('mdxExample', { path: v.example });
+      ok.disabled = bad || busy;
+    }
+    all.addEventListener('change', () => { const full = on.size === usable.length; on.clear(); if (!full) for (const f of usable) on.add(f.id); update(); });
+    for (const x of [rs, ro, compat]) x.addEventListener('change', update);
+    sub.addEventListener('input', update);
+    sub.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); ok.click(); } });
+    filePick.addEventListener('click', async () => { if (await api.mdxPick('file')) update(); });
+    dirPick.addEventListener('click', async () => { if (await api.mdxPick('dir')) update(); });
+    cancel.addEventListener('click', closeModal);
+    ok.addEventListener('click', async () => {
+      if (busy) return;
+      await update();
+      if (ok.disabled) return;
+      busy = ok.disabled = true;
+      let r = null;
+      try { r = await api.mdxSave({ ids: usable.filter(f => on.has(f.id)).map(f => f.id), place: ro.checked ? 'other' : 'sub', sub: sub.value, compat: compat.checked }); } catch (e) { r = null; }
+      busy = ok.disabled = false;
+      if (r && r.status === 'saved') { if (box.isConnected) closeModal(); toast(T(r.count ? 'mdxDoneAtt' : 'mdxDone', { path: r.path, n: r.count })); } else if (!r || r.status === 'failed') toast(T('mdxFailed'));
+    });
+    await update();
+    openModal(T('mdxTitle'), box, null, { foot: foot, focus: ok });
   }
 
   api.onFlushRequest(() => { flushSync(); api.flushed(); });

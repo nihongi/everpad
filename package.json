@@ -47,6 +47,7 @@
       "pptxexport.js",
       "pasteclip.js",
       "mdimages.js",
+      "mdexport.js",
       "ziplite.js",
       "build/icon.ico",
       "build/icon.png",

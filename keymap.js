@@ -14,6 +14,7 @@ const COMMANDS = [
   { id: 'bookmark', group: 'mFile', label: 'mBmAdd', def: 'CmdOrCtrl+D' },
   { id: 'import', group: 'mFile', label: 'mImport', def: 'CmdOrCtrl+O' },
   { id: 'export', group: 'mFile>mExportMenu', label: 'mExportText', def: 'CmdOrCtrl+Shift+E' },
+  { id: 'markdown', group: 'mFile>mExportMenu', label: 'mExportMd', def: '' },
   { id: 'pdf', group: 'mFile>mExportMenu', label: 'mExportPdf', def: 'CmdOrCtrl+Shift+P' },
   { id: 'html', group: 'mFile>mExportMenu', label: 'mExportHtml', def: '' },
   { id: 'mhtml', group: 'mFile>mExportMenu', label: 'mExportMhtml', def: '' },

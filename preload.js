@@ -69,6 +69,11 @@ contextBridge.exposeInMainWorld('memoApi', {
   // テキストの取り込み・書き出し
   onImport: cb => { ipcRenderer.on('import:texts', (_e, items) => cb(items)); },
   exportText: (title, text) => ipcRenderer.invoke('export:text', title, text),
+  // Markdown のエクスポート(画像と添付つき)。書き出す場所は main.js が持ち、画面からは変えられない(窓で選んでもらう)
+  mdxOpen: (id, title, text) => ipcRenderer.invoke('mdx:open', id, title, text),
+  mdxPick: what => ipcRenderer.invoke('mdx:pick', what),
+  mdxView: (place, sub, fileId) => ipcRenderer.invoke('mdx:view', place, sub, fileId),
+  mdxSave: o => ipcRenderer.invoke('mdx:save', o),
   exportArchive: (id, title) => ipcRenderer.invoke('export:archive', id, title),
   ready: () => ipcRenderer.send('app:ready'),
   // 印刷・PDF(画面に用意した印刷用の紙面を出す)
