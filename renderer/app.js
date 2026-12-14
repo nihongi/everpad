@@ -5893,12 +5893,24 @@
     place.append(r1, r2, ex);
     part.append(place);
     box.append(part);
-    // 書き方
-    const cl = el('label', 'mdx-check'), compat = check('checkbox'), ct = el('span', 'set-txt');
-    compat.checked = st.compat;
-    ct.append(el('span', '', T('mdxCompat')), el('span', 'set-hint', T('mdxCompatHint')));
-    cl.append(compat, ct);
-    box.append(cl);
+    // 書き方: 書いたまま・GitHub 向け・Obsidian 向け
+    // 3つを1行に並べ、選んだものの説明だけを下に出す
+    const styles = el('div', 'mdx-styles'), row = el('div', 'mdx-row'), opts = el('span', 'set-opts'), hint = el('div', 'set-hint'), sr = {};
+    const KEYS = { raw: 'Raw', github: 'Github', obsidian: 'Obsidian' };
+    opts.setAttribute('role', 'radiogroup');
+    opts.setAttribute('aria-label', T('mdxStyle'));
+    for (const k of Object.keys(KEYS)) {
+      const l = el('label'), r = check('radio', 'mdxStyle');
+      r.value = k;
+      r.checked = st.style === k;
+      l.append(r, el('span', '', T('mdxStyle' + KEYS[k])));
+      opts.append(l);
+      sr[k] = r;
+    }
+    row.append(el('span', 'mdx-label', T('mdxStyle')), opts);
+    styles.append(row, hint);
+    const style = () => Object.keys(sr).find(k => sr[k].checked) || 'raw';
+    box.append(styles);
     const foot = el('div', 'mdx-foot'), cancel = btn(T('cancel')), ok = btn(T('mdxOk'), 'primary');
     foot.append(cancel, ok);
     let tok = 0, busy = false;
@@ -5910,7 +5922,8 @@
       for (const b of boxes) b.c.checked = on.has(b.id);
       count.textContent = usable.length ? T('mdxCount', { n: sel.length, all: usable.length, size: fmtSize(sel.reduce((a, f) => a + f.size, 0)) }) : '';
       // 外した添付(と、見つからない添付)が本文でどうなるか
-      left.textContent = sel.length < st.files.length ? T(compat.checked ? 'mdxLeftText' : 'mdxLeftRef') : '';
+      hint.textContent = T('mdxStyle' + KEYS[style()] + 'Hint') + T('mdxStyleNote');
+      left.textContent = sel.length < st.files.length ? T(style() !== 'raw' ? 'mdxLeftText' : 'mdxLeftRef') : '';
       for (const x of [rs, ro]) x.disabled = !sel.length;
       sub.disabled = !sel.length || !rs.checked;
       dirPick.disabled = !sel.length || !ro.checked;
@@ -5927,7 +5940,7 @@
       ok.disabled = bad || busy;
     }
     all.addEventListener('change', () => { const full = on.size === usable.length; on.clear(); if (!full) for (const f of usable) on.add(f.id); update(); });
-    for (const x of [rs, ro, compat]) x.addEventListener('change', update);
+    for (const x of [rs, ro].concat(Object.values(sr))) x.addEventListener('change', update);
     sub.addEventListener('input', update);
     sub.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); ok.click(); } });
     filePick.addEventListener('click', async () => { if (await api.mdxPick('file')) update(); });
@@ -5939,7 +5952,7 @@
       if (ok.disabled) return;
       busy = ok.disabled = true;
       let r = null;
-      try { r = await api.mdxSave({ ids: usable.filter(f => on.has(f.id)).map(f => f.id), place: ro.checked ? 'other' : 'sub', sub: sub.value, compat: compat.checked }); } catch (e) { r = null; }
+      try { r = await api.mdxSave({ ids: usable.filter(f => on.has(f.id)).map(f => f.id), place: ro.checked ? 'other' : 'sub', sub: sub.value, style: style() }); } catch (e) { r = null; }
       busy = ok.disabled = false;
       if (r && r.status === 'saved') { if (box.isConnected) closeModal(); toast(T(r.count ? 'mdxDoneAtt' : 'mdxDone', { path: r.path, n: r.count })); } else if (!r || r.status === 'failed') toast(T('mdxFailed'));
     });

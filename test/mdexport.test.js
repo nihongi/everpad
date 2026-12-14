@@ -14,6 +14,7 @@ const I18N = require('../renderer/i18n');
 const ID = '0123456789abcdef.png', ID2 = 'fedcba9876543210.pdf';
 const url = id => ({ [ID]: 'images/a.png', [ID2]: 'images/b.pdf' }[id] || null);
 const gh = (...lines) => M.convert(lines.join('\n'), { compat: true, url: url, name: () => '名前.png' }).split('\n');
+const obs = (...lines) => M.convert(lines.join('\n'), { mode: 'obsidian', url: url, name: () => '名前.png' }).split('\n');
 const raw = (...lines) => M.convert(lines.join('\n'), { compat: false, url: url }).split('\n');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
 
@@ -100,8 +101,33 @@ test('変換したものを EverPad で読み直しても、同じ見た目に�
     assert.fail(a.slice(i - 60, i + 80) + '\n---\n' + b.slice(i - 60, i + 80));
   };
   for (const l of ['ja', 'en']) {
-    for (const s of H[l].sections) if (s.src && !/attach:|note:|\$/.test(s.src) && !/\^\^|\|\||^\[.+\]$/m.test(s.src)) same(s.src);
+    // 絵文字の書き方(:smile:)は絵文字の文字に変わるので、その例も除く
+    for (const s of H[l].sections) if (s.src && !/attach:|note:|\$|:[a-z0-9_+-]+:/.test(s.src) && !/\^\^|\|\||^\[.+\]$/m.test(s.src)) same(s.src);
   }
+});
+
+test('絵文字の書き方は、GitHub 向けでも Obsidian 向けでも絵文字の文字にする。書いたままでは変えない', () => {
+  assert.deepStrictEqual(gh('晴れ :sunny: :+1: と :not_an_emoji: と `:smile:`'), ['晴れ ☀️ 👍 と :not_an_emoji: と `:smile:`']);
+  assert.deepStrictEqual(obs(':tada:'), ['🎉']);
+  assert.deepStrictEqual(raw(':tada:'), [':tada:']);
+});
+
+test('Obsidian 向け: 数式はいつも $ と $$。数式のある行の \\$ はそのまま(Obsidian 1.15.1 で確かめた)', () => {
+  assert.deepStrictEqual(obs('集合 $\\{ x \\}$ と \\(a\\,b\\) と \\[y\\]、\\$5'), ['集合 $\\{ x \\}$ と $a\\,b$ と $\\displaystyle y$、\\$5']);
+  assert.deepStrictEqual(obs('$$', 'a \\\\ b', '- c', '$$'), ['$$', 'a \\\\ b', '- c', '$$']);
+  assert.deepStrictEqual(obs('\\[', 'x', '\\]'), ['$$', 'x', '$$']);
+  // 改行・リスト・脚注は GitHub 向けと同じ
+  assert.deepStrictEqual(obs('一', '二', '', '1. 一', '  - 子'), gh('一', '二', '', '1. 一', '  - 子'));
+});
+
+test('Obsidian 向け: HTML の表のセルは HTML で書き、空の行を入れない', () => {
+  const x = '00112233445566aa.pdf';
+  const t = obs('[売上]', '| a || b |', '|---|---|---|', '| **x** $y_1$ \\(z\\) | - z <b>q</b> | <ul><li>p</li></ul> [n](note:20261120-090000-a1) ![i](attach:' + ID + ') [f](attach:' + ID2 + ') [g](attach:' + x + ') :+1: a&b<c |', '| # h | 1. o | [l](https://example.com) [r](LICENSE) |');
+  assert.deepStrictEqual(t, ['**売上**', '', '<table>', '<tr>', '<th colspan="2" align="left">a</th>', '<th align="left">b</th>', '</tr>', '<tr>',
+    '<td><strong>x</strong> $y_1$ $z$</td>', '<td>- z <b>q</b></td>',
+    '<td><ul><li>p</li></ul> n <img src="images/a.png" alt="i"> <a href="images/b.pdf">f</a> g 👍 a&amp;b&lt;c</td>', '</tr>', '<tr>',
+    '<td># h</td>', '<td>1. o</td>', '<td><a href="https://example.com">l</a> <a href="LICENSE">r</a></td>', '</tr>', '</table>']);
+  assert.deepStrictEqual(t.map((l, i) => (l === '' ? i : -1)).filter(i => i >= 0), [1], '空の行は表題の下だけ(表の中には無い)');
 });
 
 test('本文の添付の一覧: 出てくる順に1つずつ。コードの中は数えない', () => {
@@ -160,6 +186,15 @@ test('書き出し: 同じ中身のファイルは使い回し、中身の違う
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('書き方の選び方: mode を優先し、無ければ compat(真なら GitHub 向け)', () => {
+  const t = '一\n二';
+  assert.deepStrictEqual(M.MODES, ['raw', 'github', 'obsidian']);
+  assert.strictEqual(M.convert(t, { mode: 'raw', compat: true }), t);
+  assert.strictEqual(M.convert(t, { compat: true }), '一  \n二');
+  assert.strictEqual(M.convert(t, {}), t);
+  assert.strictEqual(M.convert(t, { mode: 'xyz' }), t);
+});
+
 test('つなぎ込み: メニュー・右クリック・窓口・配布物・言葉・README', () => {
   const main = read('main.js'), app = read('renderer/app.js'), pre = read('preload.js');
   assert.ok(JSON.parse(read('package.json')).build.files.includes('mdexport.js'));
@@ -172,9 +207,11 @@ test('つなぎ込み: メニュー・右クリック・窓口・配布物・言
     assert.ok(main.includes("ipcMain.handle('mdx:" + h + "'"), h);
     assert.ok(pre.includes("'mdx:" + h + "'"), h);
   }
+  assert.match(main, /style: mdExport\.MODES\.includes\(o\.style\) \? o\.style : o\.compat === false \? 'raw' : 'github'/);
   // 書き出す場所は main.js が持ち、画面から受け取らない
   assert.doesNotMatch(main.slice(main.indexOf("ipcMain.handle('mdx:save'"), main.indexOf('// EverPad アーカイブとしてエクスポート')), /o\.(?:file|dir|other|path)\b/);
-  const used = new Set([...(main + app).matchAll(/T\([^)]*?'(mdx[A-Za-z_]+)'/g)].map(m => m[1]).concat(['mdxErr_sub', 'mdxErr_other', 'mdxErr_drive', 'mdxLeftRef', 'mdxDone', 'mExportMd']));
+  const used = new Set([...(main + app).matchAll(/T\([^)]*?'(mdx[A-Za-z_]+)'/g)].map(m => m[1]).concat(['mdxErr_sub', 'mdxErr_other', 'mdxErr_drive', 'mdxLeftRef', 'mdxDone', 'mExportMd'],
+    ['Raw', 'Github', 'Obsidian'].flatMap(k => ['mdxStyle' + k, 'mdxStyle' + k + 'Hint']), ['mdxStyle', 'mdxStyleNote']));
   used.delete('mdxErr_');
   for (const l of ['ja', 'en']) for (const k of used) assert.notStrictEqual(I18N.t(l, k), k, l + ' ' + k);
   const readme = read('README.md');

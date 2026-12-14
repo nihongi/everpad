@@ -1044,7 +1044,9 @@ ipcMain.handle('mdx:open', (e, id, title, text) => {
   mdx = { id: id, text: text, refs: refs, file: path.join(exportStartDir(), name), asked: '', other: isDir(o.other) ? o.other : '' };
   const size = fid => { try { return fs.statSync(store.attachmentPath(id, fid)).size; } catch (err) { return null; } };   // 無ければ null
   return {
-    place: o.place === 'other' && mdx.other ? 'other' : 'sub', sub: mdExport.cleanSub(o.sub) || 'images', compat: o.compat !== false,
+    place: o.place === 'other' && mdx.other ? 'other' : 'sub', sub: mdExport.cleanSub(o.sub) || 'images',
+    // 書き方。0.56.0 はオン・オフ(compat)だけを覚えていた
+    style: mdExport.MODES.includes(o.style) ? o.style : o.compat === false ? 'raw' : 'github',
     files: refs.map(r => ({ id: r.id, name: r.name || mdExport.fileName(r), image: r.image, size: size(r.id) }))
   };
 });
@@ -1082,7 +1084,7 @@ ipcMain.handle('mdx:view', (e, place, sub, fileId) => {
 });
 ipcMain.handle('mdx:save', async (e, o) => {
   if (!fromOurWindow(e) || !mdx || !o || !Array.isArray(o.ids)) return { status: 'failed' };
-  const st = mdx, d = mdxDir(o.place, o.sub);
+  const st = mdx, d = mdxDir(o.place, o.sub), style = mdExport.MODES.includes(o.style) ? o.style : 'raw';
   const refs = st.refs.filter(r => o.ids.includes(r.id) && store.attachmentPath(st.id, r.id));
   if (refs.length && d.error) return { status: 'failed' };
   if (st.file !== st.asked && fs.existsSync(st.file)) {
@@ -1091,11 +1093,11 @@ ipcMain.handle('mdx:save', async (e, o) => {
     if (r.response !== 0) return { status: 'cancelled' };
   }
   try {
-    const n = mdExport.write({ text: st.text, file: st.file, compat: o.compat === true, refs: refs, all: st.refs, dir: d.dir, source: fid => store.attachmentPath(st.id, fid) });
+    const n = mdExport.write({ text: st.text, file: st.file, mode: style, refs: refs, all: st.refs, dir: d.dir, source: fid => store.attachmentPath(st.id, fid) });
     rememberDir('export', st.file);
     try {
       const c = readConfig();
-      c.mdExport = { place: o.place === 'other' ? 'other' : 'sub', sub: mdExport.cleanSub(o.sub) || 'images', other: st.other, compat: o.compat === true };
+      c.mdExport = { place: o.place === 'other' ? 'other' : 'sub', sub: mdExport.cleanSub(o.sub) || 'images', other: st.other, style: style };
       writeConfig(c);
     } catch (err) { /* 覚えられなくても動く */ }
     return { status: 'saved', path: st.file, count: n };

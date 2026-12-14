@@ -5,13 +5,17 @@
  *
  *  1. 添付(attach:<添付の名前>)を、ふつうのファイルとしてフォルダに出し、本文の参照を相対パスに書き換える。
  *       ![画面の例.png](attach:3fa9….png)  →  ![画面の例.png](images/画面の例.png)
- *  2. 書き方を変える(compat が真のとき)。EverPad のプレビューと同じに見えるようにする。
+ *  2. 書き方を変える(mode が 'github' か 'obsidian' のとき)。EverPad のプレビューと同じに見えるようにする。
  *       - 段落の中の改行: 行の最後に空白を2つ足す(GitHub のファイルの表示では、ただの改行は1行につながる)
  *       - セルを結合した表・見出しが2行以上の表・セルだけの配置のある表: HTML の表にする。表の題名は、表の上の太字の行にする
  *       - 数式: \( \)・\[ \] を $ $・$$ $$ にする。GitHub は $ $ の中の \\ や \{ を Markdown のエスケープとして読んで
  *         壊すので、そうなる式だけ、壊れない書き方($`…`$ と ```math のかたまり)にする
  *       - リストの中の字下げ・脚注の続きの字下げをそろえ、表・引用・リストのすぐ下の文の前に空の行を入れる
- *       - 他のメモへのリンクと、書き出さない添付は、名前の文字だけにする
+ *       - 他のメモへのリンクと、書き出さない添付は、名前の文字だけにする。絵文字の書き方(:smile:)は絵文字の文字にする
+ *     'obsidian' は、Obsidian で確かめた違い(2026-12、Obsidian 1.15.1)に合わせる:
+ *       - 数式はいつも $…$ と $$…$$(Obsidian は $`…`$ と ```math を数式として読まない。$ の中の \\ や \{ はそのまま読む)
+ *       - 数式のある行の \$ はそのまま(<span>$</span> は、数式の区切りに読まれて崩れる)
+ *       - HTML の表のセルは HTML で書き、空の行を入れない(Obsidian は HTML の中の Markdown を読まず、空の行で表が崩れる)
  *
  * かたまりの読み方は renderer/core.js の mdBlocks・mdList・inline と同じ順にする(プレビューと同じに読むため)。
  * コードブロックとコード表記の中は書き換えない。
@@ -66,14 +70,16 @@ function texAtRisk(tex) {
   if (/<[A-Za-z/!?]/.test(tex) || /&#?\w+;/.test(tex)) return true;
   return /(?:^|[\s!-/:-@[-^`{-~])_(?=\S)[\s\S]*_/.test(tex);
 }
-function inlineTex(tex, display) {
+function inlineTex(tex, display, cx) {
   const t = tex.trim();
+  if (cx.mode === 'obsidian') return display ? '$\\displaystyle ' + t + '$' : '$' + t + '$';   // 文中の $$ は、Obsidian では後ろを崩すことがある
   if (!texAtRisk(t) || t.indexOf('`') >= 0) return display ? '$$' + t + '$$' : '$' + t + '$';
   return '$`' + (display ? '\\displaystyle ' : '') + t + '`$';
 }
 /* 独立した行の数式。壊れる式(空の行や、リスト・見出しに読まれる行があるものも)は ```math のかたまりにする */
-function blockTex(tex) {
+function blockTex(tex, cx) {
   const t = tex.trim(), lines = t.split('\n');
+  if (cx.mode === 'obsidian') return ['$$'].concat(lines, ['$$']);
   const risky = texAtRisk(t) || lines.some(l => /^\s*$/.test(l) || /^\s*(?:[-+*#>=|]|\d+[.)]\s|`{3}|~{3})/.test(l));
   return risky && t.indexOf('```') < 0 ? ['```math'].concat(lines, ['```']) : ['$$'].concat(lines, ['$$']);
 }
@@ -94,7 +100,7 @@ function inline(src, cx) {
   const dollars = [];
   let maths = 0;
   s = s.replace(/\\\$/g, m => { dollars.push(h.put(m)); return dollars[dollars.length - 1]; });
-  const tex = (t, display, raw) => { const x = h.back(t); maths++; return h.put(cx.compat && x.trim() ? inlineTex(x, display) : h.back(raw)); };
+  const tex = (t, display, raw) => { const x = h.back(t); maths++; return h.put(cx.compat && x.trim() ? inlineTex(x, display, cx) : h.back(raw)); };
   s = s.replace(/\\\((.+?)\\\)/g, (m, t) => tex(t, false, m));
   s = s.replace(/\\\[(.+?)\\\]/g, (m, t) => tex(t, true, m));
   s = s.replace(/\$\$(.+?)\$\$/g, (m, t) => tex(t, true, m));
@@ -103,9 +109,9 @@ function inline(src, cx) {
   s = s.replace(C.HTML_TOKEN_RE, m => h.put(attachHtml(m, cx)));
   s = s.replace(ATT_IMG_RE, (m, alt, id) => { const url = cx.att(id, h.back(alt), true); return h.put(url != null ? '![' + alt + '](' + url + ')' : cx.compat ? alt.trim() || cx.name(id) : m); });
   s = s.replace(ATT_FILE_RE, (m, t, id) => { const url = cx.att(id, h.back(t), false); return h.put(url != null ? '[' + t + '](' + url + ')' : cx.compat ? t : m); });
-  if (cx.compat) s = s.replace(C.NOTE_LINK_RE, (m, t) => t);
+  if (cx.compat) s = C.emojiText(s.replace(C.NOTE_LINK_RE, (m, t) => t));
   // 数式のある行の \$: GitHub では数式の区切りと区別できないので、<span> で囲む(GitHub の説明にある書き方)
-  if (cx.compat && maths) for (const d of dollars) s = s.split(d).join('<span>$</span>');
+  if (cx.mode === 'github' && maths) for (const d of dollars) s = s.split(d).join('<span>$</span>');
   return h.back(s);
 }
 
@@ -132,13 +138,37 @@ function paragraph(lines, cx) {
     return k < lines.length - 1 ? s + '  ' : s;
   });
 }
-/* HTML の表の1つのセル。ただの文字はそのまま、書式のある文は、前後に空の行を入れて Markdown として読ませる */
+/* Obsidian 向けのセル: 中身を EverPad と同じ読み方で HTML にし、EverPad だけの部分(添付・他のメモへのリンク・数式・絵文字)を直す。1行で返す */
+const unent = s => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+function cellHtml(text, cx) {
+  // EverPad のセルと同じく、いつも1つの段落の文として読ませる(行の頭の - や # や <ul> を、リスト・見出し・HTML のかたまりにしない)
+  const S = String.fromCharCode(2);
+  let h = C.md(S + text).replace(/\n/g, '');
+  h = h.replace(new RegExp('^<p>' + S + '([\\s\\S]*)</p>$'), '$1').split(S).join('');
+  h = h.replace(/<img class="att-img" data-att="([^"]+)"([^>]*)>/g, (m, id, rest) => {
+    const alt = /\balt="([^"]*)"/.exec(rest), name = alt ? unent(alt[1]) : '';
+    const url = cx.att(id, name, true);
+    return url == null ? C.esc(name || cx.name(id)) : '<img src="' + url + '"' + rest + '>';
+  });
+  h = h.replace(/<a class="att-file" href="#" data-att="([^"]+)" title="([^"]*)">([\s\S]*?)<\/a>/g, (m, id, t, inner) => {
+    const url = cx.att(id, unent(t), false);
+    return url == null ? inner : '<a href="' + url + '">' + inner + '</a>';
+  });
+  h = h.replace(/<a class="note-link"[^>]*>([\s\S]*?)<\/a>/g, '$1');
+  h = h.replace(/<span class="link-other" data-target="([^"]*)">([\s\S]*?)<\/span>/g, '<a href="$1">$2</a>');
+  h = h.replace(/<span class="emoji"[^>]*>([\s\S]*?)<\/span>/g, '$1');
+  h = h.replace(/<(span|div) class="math( math-display)?[^"]*" data-tex="([^"]*)"[^>]*>[\s\S]*?<\/\1>/g, (m, t, d, tex) => '$' + (d ? '\\displaystyle ' : '') + tex + '$');
+  return h.replace(/<[^>]+>/g, tag => tag.replace(/\s(?:class|data-[\w-]+|loading|id|target|rel)="[^"]*"/g, ''));
+}
+/* HTML の表の1つのセル。ただの文字はそのまま、書式のある文は、GitHub では前後に空の行を入れて Markdown として読ませ、
+   Obsidian では HTML にする */
 function htmlCell(a, tag, align, cx) {
   const open = '<' + tag + (a.cs > 1 ? ' colspan="' + a.cs + '"' : '') + (a.rs > 1 ? ' rowspan="' + a.rs + '"' : '')
     + (align !== 'l' || tag === 'th' ? ' align="' + { l: 'left', c: 'center', r: 'right' }[align] + '"' : '') + '>';
   const close = '</' + tag + '>';
   const plain = a.text.split(/<br\s*\/?>/i);
   if (!plain.some(s => /[*_`$\\<>&[\]~:]|https?:|www\./i.test(s))) return [open + plain.join('<br>') + close];
+  if (cx.mode === 'obsidian') return [open + cellHtml(a.text, cx) + close];
   let s = inline(a.text, cx);
   if (/^(?:(?:[-+*]|#{1,6}|\d{1,9}[.)])(?:\s|$)|>)/.test(s)) s = s.replace(/^(\d*)/, '$1\\');   // 行の頭でリストや見出しに読まれないように
   return [open, '', s, '', close];
@@ -214,7 +244,7 @@ function blocks(lines, cx) {
   while (i < lines.length) {
     const ln = lines[i];
     const mb = /^\s*(?:`{3,}|~{3,})/.test(ln) ? null : C.mathBlock(lines, i);
-    if (mb) { flush(); gap(out); out.push(...blockTex(mb.tex)); lazy = true; i = mb.next; continue; }
+    if (mb) { flush(); gap(out); out.push(...blockTex(mb.tex, cx)); lazy = true; i = mb.next; continue; }
     if (C.FENCE_OPEN.test(ln)) { flush(); open(); const f = fence(lines, i); out.push(...f.lines); i = f.next; continue; }
     if (isBlank(ln)) { flush(); out.push(''); lazy = false; i++; continue; }
     if (/^ {0,3}<!--/.test(ln)) {
@@ -295,10 +325,14 @@ function plain(lines, cx) {
   });
 }
 
-/* 本文を書き出す形にする。opts: { compat, url(id) → 相対パスか null, name(id) → 名前 } */
+/* 書き方: 'raw'(書いたまま)・'github'・'obsidian' */
+const MODES = ['raw', 'github', 'obsidian'];
+const modeOf = o => (MODES.includes(o.mode) ? o.mode : o.compat ? 'github' : 'raw');
+/* 本文を書き出す形にする。opts: { mode(または compat: 真なら 'github'), url(id) → 相対パスか null, name(id) → 名前 } */
 function convert(text, opts) {
   const o = opts || {};
-  const cx = { compat: !!o.compat, att: id => (o.url ? o.url(id) : null), name: id => (o.name && o.name(id)) || id };
+  const mode = modeOf(o);
+  const cx = { mode: mode, compat: mode !== 'raw', att: id => (o.url ? o.url(id) : null), name: id => (o.name && o.name(id)) || id };
   const all = dropMarks(String(text)).replace(/\r\n?/g, '\n').split('\n');
   const skip = C.frontMatterLines(all);
   const head = all.slice(0, skip), lines = all.slice(skip);
@@ -382,13 +416,13 @@ function relUrl(mdFile, dir, name) {
   if (path.isAbsolute(rel)) return null;
   return rel.split(path.sep).filter(x => x).concat(name ? [name] : []).map(encodeSeg).join('/');
 }
-/* 書き出す。o: { text, file(.md のパス), compat, refs(書き出す添付 { id, name, image }), all(本文の添付すべて), dir(添付を入れるフォルダ), source(id) → 添付のファイルのパス }。
+/* 書き出す。o: { text, file(.md のパス), mode(または compat), refs(書き出す添付 { id, name, image }), all(本文の添付すべて), dir(添付を入れるフォルダ), source(id) → 添付のファイルのパス }。
    添付を先に書き、最後に .md を書く(途中で失敗したときに、画像の無い .md だけが残らないように)。書き出した添付の数を返す */
 function write(o) {
   const names = o.refs.length ? fileNames(o.refs, o.dir, path.relative(path.dirname(o.file), o.dir) === '' ? [path.basename(o.file)] : []) : new Map();
   const labels = new Map((o.all || o.refs).map(r => [r.id, r.name || fileName(r)]));
   const text = convert(o.text, {
-    compat: o.compat,
+    mode: modeOf(o),
     url: id => (names.has(id) ? relUrl(o.file, o.dir, names.get(id)) : null),
     name: id => labels.get(id)
   });
@@ -401,4 +435,4 @@ function write(o) {
   return names.size;
 }
 
-module.exports = { convert, attachments, fileName, fileNames, cleanSub, relUrl, write, texAtRisk };
+module.exports = { MODES, convert, attachments, fileName, fileNames, cleanSub, relUrl, write, texAtRisk };

@@ -23,7 +23,7 @@ EverPad is a note-taking app for Windows. You write in plain text or Markdown, w
 - **Bookmarks**: keep the notes you use often in the Bookmarks tab of the side panel, sorted into folders. Click ☆ next to the title (`Ctrl+D`) to add the open note, and drag to reorder.
 - **Images and attachments**: paste screenshots or drop files into a note.
 - **Links from the web browser**: drag the icon to the left of the address in Chrome or Edge (or a link on a page) onto a note to insert `[page title](URL)`.
-- **Print and export**: print a note, or save it as a PDF or as one web page file (HTML or MHTML) with the images included, with the same formatting as the preview. A note can also be saved as AsciiDoc, as a Word document (`.docx`) or as LaTeX (`.tex`), keeping its headings, lists, tables, images and formulas, or as Markdown with its images and attachments as separate files, ready for GitHub.
+- **Print and export**: print a note, or save it as a PDF or as one web page file (HTML or MHTML) with the images included, with the same formatting as the preview. A note can also be saved as AsciiDoc, as a Word document (`.docx`) or as LaTeX (`.tex`), keeping its headings, lists, tables, images and formulas, or as Markdown with its images and attachments as separate files, ready for GitHub or Obsidian.
 - **Slides**: split a note with `---` lines to make 16:9 slides, as in Marp. Show them full screen with View → Slideshow (`F5`), or save them as a web page, a PDF or a PowerPoint file with editable text and equations. With `marp: true` in the front matter, the preview and the history show the note as slides.
 - **Keyboard shortcuts you can change**: assign the keys you like from File → Keyboard Shortcuts….
 - **English and Japanese**: the interface follows the Windows display language at first (English for anything other than Japanese), and can be switched at any time from File → Settings… (Language).
@@ -332,27 +332,32 @@ On macOS, Ctrl becomes ⌘, and some keys are different (see "macOS and Linux (u
 
 **Exporting as Markdown**
 
-- File → Export → Markdown… saves the current note as a `.md` file that looks right in other apps such as GitHub, together with its images and attachments. While the history is shown, the version being viewed is exported. The note itself does not change.
+- File → Export → Markdown… saves the current note as a `.md` file that looks right in other apps such as GitHub and Obsidian, together with its images and attachments. While the history is shown, the version being viewed is exported. The note itself does not change.
 - The images and attachments used in the note are listed with their names and sizes. Clear the check box of any file you do not want to export, or use the check box above the list to select or clear all of them. Every file is selected each time the window opens. A file that is not exported is shown in the text by name only, so remove the name from the exported file too if it must not be seen.
 - Choose where the files go: a folder next to the Markdown file (`images` at first; a name such as `docs/images` also works), or another folder on the same drive. `attach:…` in the text becomes a relative path such as `images/screen.png`, and the window shows an example. Put the Markdown file and the folder in the same repository, or the images cannot be shown on GitHub.
 - A file is named after the name written in the text; spaces and symbols that cause trouble in links become `-`. A different file that already has that name is never overwritten: a short code is added to the new name. If the same file is already there, it is used as it is.
-- "Adjust the syntax for GitHub and other apps" (on at first) rewrites what GitHub shows differently from the preview:
+- "Syntax" chooses how the text is written (For GitHub at first; the choice is remembered):
+  - **As written**: only the links to the exported files change, and everything else stays exactly as written (files that are not exported keep their `attach:…`).
+  - **For GitHub** and **For Obsidian**: what the app shows differently from the preview is rewritten:
 
-| In the note | In the exported file |
-|---|---|
-| A line break inside a paragraph (GitHub joins the lines) | Two spaces at the end of the line |
-| A table with merged cells, several heading rows or cells with their own alignment | An HTML table |
-| A table title | A bold line above the table |
-| `\( … \)` and `\[ … \]` | `$ … $` and `$$ … $$` |
-| A formula that GitHub would break, such as a matrix (`\\`) or `\{ \}` | `` $`…`$ ``, or a ```` ```math ```` block |
-| A link to another note | Its text only |
+| In the note | For GitHub | For Obsidian |
+|---|---|---|
+| A line break inside a paragraph | Two spaces at the end of the line (GitHub joins the lines) | The same (harmless, and needed with Obsidian's "Strict line breaks") |
+| A table with merged cells, several heading rows or cells with their own alignment | An HTML table | An HTML table written all in HTML, without blank lines (Obsidian does not read Markdown inside HTML) |
+| A table title | A bold line above the table | The same |
+| `\( … \)` and `\[ … \]` | `$ … $` and `$$ … $$` | The same |
+| A formula that GitHub would break, such as a matrix (`\\`) or `\{ \}` | `` $`…`$ ``, or a ```` ```math ```` block | `$ … $` and `$$ … $$` as written (Obsidian reads them correctly) |
+| `\$` on a line with a formula | `<span>$</span>` | `\$` as written |
+| An emoji shortcode such as `:smile:` | The emoji itself | The emoji itself (Obsidian does not read shortcodes) |
+| A link to another note | Its text only | The same |
 
 - Lists, footnotes and text just below a table are also indented and separated so that they are read the same way. Code is not changed.
-- With the option off, only the links to the exported files change, and everything else stays exactly as written (files that are not exported keep their `attach:…`). Which to choose:
-  - **On**: to show a note written in EverPad on GitHub or in another app.
-  - **Off**: to edit a README that came from GitHub and put it back. Such files often break lines in the middle of a sentence, which GitHub joins but the preview shows as line breaks; with the option on, those line breaks would appear on GitHub too, and a heading written as text with `---` below it would become plain text and a horizontal rule.
-  - **Off**: to import the file into EverPad again later. Tables with merged cells and links to other notes stay as they are, so you can keep editing them.
-- When you import the exported file again, the images in the same folder or below become attachments again, but other files do not. Syntax rewritten with the option on is not changed back. To move a note to another EverPad, use an EverPad archive.
+- A formula inside a table with merged cells is not shown as a formula in Obsidian, because Obsidian does not read math inside HTML.
+- Which to choose:
+  - **For GitHub** or **For Obsidian**: to show a note written in EverPad in that app.
+  - **As written**: to edit a README that came from GitHub and put it back. Such files often break lines in the middle of a sentence, which GitHub joins but the preview shows as line breaks; with For GitHub, those line breaks would appear on GitHub too, and a heading written as text with `---` below it would become plain text and a horizontal rule.
+  - **As written**: to import the file into EverPad again later. Tables with merged cells and links to other notes stay as they are, so you can keep editing them.
+- When you import the exported file again, the images in the same folder or below become attachments again, but other files do not. Syntax rewritten for GitHub or Obsidian is not changed back. To move a note to another EverPad, use an EverPad archive.
 
 **Printing and PDF**
 
@@ -718,7 +723,7 @@ EverPad は Windows 用のメモ帳です。テキストまたは Markdown で�
 - **ブックマーク**: よく使うメモを、サイドパネルの「ブックマーク」タブに、フォルダに分けて置けます。題名の横の ☆(`Ctrl+D`)で開いているメモを追加し、ドラッグで並べ替えます。
 - **画像・ファイルの添付**: スクリーンショットを貼り付けたり、ファイルをドラッグ&ドロップしたりできます。
 - **ブラウザからのリンク**: Chrome や Edge のアドレスの左のアイコン(またはページの中のリンク)をメモにドラッグ&ドロップすると、`[ページのタイトル](URL)` を入れます。
-- **印刷・エクスポート**: メモを、プレビューと同じ整形した見た目で印刷したり、PDF や、画像も入った1つの Web ページのファイル(HTML・MHTML)として保存したりできます。見出し・リスト・表・画像・数式を保ったまま、AsciiDoc、Word 文書(`.docx`)、LaTeX(`.tex`)としても保存できます。GitHub などに置けるように、画像と添付ファイルを別のファイルにした Markdown としても保存できます。
+- **印刷・エクスポート**: メモを、プレビューと同じ整形した見た目で印刷したり、PDF や、画像も入った1つの Web ページのファイル(HTML・MHTML)として保存したりできます。見出し・リスト・表・画像・数式を保ったまま、AsciiDoc、Word 文書(`.docx`)、LaTeX(`.tex`)としても保存できます。GitHub や Obsidian で使えるように、画像と添付ファイルを別のファイルにした Markdown としても保存できます。
 - **スライド**: Marp と同じく、メモを `---` の行で分けると 16:9 のスライドになります。「表示」→「スライドショー」(`F5`)で全画面にして見せたり、Web ページや PDF、文字と数式を編集できる PowerPoint のファイルとして保存したりできます。フロントマターに `marp: true` と書くと、プレビューと履歴でもスライドの形で見せます。
 - **キーボードショートカットを変えられる**: 「ファイル」→「キーボードショートカット…」で、好きなキーを割り当てられます。
 - **日本語と英語**: 画面の言語は、最初は Windows の表示言語に合わせ(日本語以外のときは英語)、「ファイル」→「設定…」の「言語 (Language)」で、いつでも切り替えられます。
@@ -1027,27 +1032,32 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
 
 **Markdown のエクスポート**
 
-- 「ファイル」→「エクスポート」→「Markdown…」で、今のメモを、GitHub などほかのソフトで見やすい `.md` のファイルに保存します。画像と添付ファイルも一緒に書き出せます。履歴の表示中は、見ている版を書き出します。元のメモは変わりません。
+- 「ファイル」→「エクスポート」→「Markdown…」で、今のメモを、GitHub や Obsidian などほかのソフトで見やすい `.md` のファイルに保存します。画像と添付ファイルも一緒に書き出せます。履歴の表示中は、見ている版を書き出します。元のメモは変わりません。
 - メモで使っている画像と添付ファイルが、名前と大きさと一緒に一覧に出ます。書き出さないファイルは、チェックを外します。一覧の上のチェックで、まとめて付けたり外したりできます。窓を開くたびに、すべて選んだ状態で始まります。書き出さないファイルは、本文では名前の文字だけになります。名前も見せたくないときは、書き出したファイルから消してください。
 - ファイルを入れる場所は、Markdown のファイルと同じ場所のフォルダ(初めは `images`。`docs/images` のような名前も使えます)か、同じドライブの別のフォルダから選びます。本文の `attach:…` は、`images/画面の例.png` のような相対パスになります。どう書かれるかは、窓に例が出ます。GitHub で画像を見せるには、Markdown のファイルとフォルダを同じリポジトリに入れてください。
 - ファイルの名前は、本文に書いた名前から作ります。空白や、リンクで困る記号は `-` になります。同じ名前で中身の違うファイルが既にあるときは、上書きせずに、新しいファイルの名前に短い記号を付けます。同じファイルが既にあれば、それをそのまま使います。
-- 「GitHub などで見やすい書き方に変える」(初めはオン)は、GitHub でプレビューと違って見える書き方を、次のように変えます。
+- 「書き方」で、本文の書き方を選びます(初めは「GitHub 向け」。選んだものを覚えます)。
+  - **書いたまま**: 書き出したファイルへの参照だけを書き換え、ほかは書いたままにします(書き出さないファイルは `attach:…` のまま残ります)。
+  - **GitHub 向け**・**Obsidian 向け**: そのソフトでプレビューと違って見える書き方を、次のように変えます。
 
-| メモの書き方 | 書き出したファイル |
-|---|---|
-| 段落の中の改行(GitHub では1行につながる) | 行の最後に空白を2つ足す |
-| 結合したセルのある表、見出しが2行以上の表、セルだけの配置のある表 | HTML の表 |
-| 表の題名 | 表の上の太字の行 |
-| `\( … \)` と `\[ … \]` | `$ … $` と `$$ … $$` |
-| 行列(`\\`)や `\{ \}` など、GitHub で壊れる数式 | `` $`…`$ `` か、```` ```math ```` のかたまり |
-| 他のメモへのリンク | 名前の文字だけ |
+| メモの書き方 | GitHub 向け | Obsidian 向け |
+|---|---|---|
+| 段落の中の改行 | 行の最後に空白を2つ足す(GitHub では1行につながる) | 同じ(害は無く、Obsidian の「厳密な改行」の設定でも改行される) |
+| 結合したセルのある表、見出しが2行以上の表、セルだけの配置のある表 | HTML の表 | セルまで HTML で書いた、空の行の無い HTML の表(Obsidian は HTML の中の Markdown を読まない) |
+| 表の題名 | 表の上の太字の行 | 同じ |
+| `\( … \)` と `\[ … \]` | `$ … $` と `$$ … $$` | 同じ |
+| 行列(`\\`)や `\{ \}` など、GitHub で壊れる数式 | `` $`…`$ `` か、```` ```math ```` のかたまり | `$ … $` と `$$ … $$` のまま(Obsidian は正しく読む) |
+| 数式のある行の `\$` | `<span>$</span>` | `\$` のまま |
+| `:smile:` などの絵文字の書き方 | 絵文字の文字 | 絵文字の文字(Obsidian は絵文字の書き方を読まない) |
+| 他のメモへのリンク | 名前の文字だけ | 同じ |
 
 - リスト・脚注・表のすぐ下の文も、同じに読まれるように、字下げや空の行をそろえます。コードの中は変えません。
-- オフにすると、書き出したファイルへの参照だけを書き換え、ほかは書いたままにします(書き出さないファイルは `attach:…` のまま残ります)。次のように使い分けてください。
-  - **オン**: EverPad で書いたメモを、GitHub などほかのソフトで見せるとき。
-  - **オフ**: GitHub にあった README を編集して戻すとき。文の途中で改行した README は、GitHub ではつながって見えますが、プレビューでは改行されます。オンにすると、その改行が GitHub でも出るようになり、文字のすぐ下に `---` を書いた見出しは、ふつうの文と区切り線になります。
-  - **オフ**: あとで EverPad にインポートし直すとき。結合したセルのある表や他のメモへのリンクがそのまま残り、続けて編集できます。
-- 書き出したファイルをまたインポートすると、同じフォルダかその下にある画像は添付に戻りますが、画像以外のファイルは戻りません。オンにして変えた書き方も、元には戻りません。別の EverPad にメモを移すときは、EverPad アーカイブを使ってください。
+- 結合したセルのある表の中の数式は、Obsidian では数式になりません(Obsidian は HTML の中の数式を読まないため)。
+- 次のように使い分けてください。
+  - **GitHub 向け**・**Obsidian 向け**: EverPad で書いたメモを、そのソフトで見せるとき。
+  - **書いたまま**: GitHub にあった README を編集して戻すとき。文の途中で改行した README は、GitHub ではつながって見えますが、プレビューでは改行されます。「GitHub 向け」にすると、その改行が GitHub でも出るようになり、文字のすぐ下に `---` を書いた見出しは、ふつうの文と区切り線になります。
+  - **書いたまま**: あとで EverPad にインポートし直すとき。結合したセルのある表や他のメモへのリンクがそのまま残り、続けて編集できます。
+- 書き出したファイルをまたインポートすると、同じフォルダかその下にある画像は添付に戻りますが、画像以外のファイルは戻りません。「GitHub 向け」「Obsidian 向け」で変えた書き方も、元には戻りません。別の EverPad にメモを移すときは、EverPad アーカイブを使ってください。
 
 **印刷と PDF**
 
