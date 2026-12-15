@@ -67,9 +67,26 @@ test('右クリック: プレビューで編集している表のセルにも「
   assert.ok(cell.find(x => x.label === '表').submenu.some(x => x.label && /行/.test(x.label)));
   // カーソルが数式の中なら「数式を編集…」
   assert.ok(labels(buildTemplate(p, { onFormat, onMath, onTable, table: st, cell: true, inMath: true })).includes('数式を編集…'));
+  // セルの編集欄はテキストエリア(セルの中で改行できる)。貼り付けなどに「テキストとして貼り付け」「数式を挿入…」「表」を足し、本文の装飾・書式・図は出さない
+  const ta = Object.assign({}, p, { formControlType: 'text-area' });
+  const cellTa = buildTemplate(ta, { onFormat, onMath, onTable, onDiagram: () => {}, onFrontMatter: () => {}, onPastePlain: () => {}, table: st, cell: true, platform: 'win32' });
+  assert.deepStrictEqual(labels(cellTa), ['元に戻す', 'やり直し', '切り取り', 'コピー', '貼り付け', 'テキストとして貼り付け', '削除', 'すべて選択', '数式を挿入…', '表']);
+  assert.strictEqual(cellTa.find(x => x.label === '貼り付け').role, 'paste');
   // セルでない1行の入力欄(検索欄など)には出さない
   assert.deepStrictEqual(labels(buildTemplate(p, { onFormat, onMath, onTable, table: st })), ['元に戻す', 'やり直し', '切り取り', 'コピー', '貼り付け', '削除', 'すべて選択']);
   // プレビューで編集しているかたまり(テキストエリア)は、本文と同じ並びに「数式を挿入…」と「表」
   const blk = buildTemplate(Object.assign({}, p, { formControlType: 'text-area' }), { onFormat, onMath, onTable, table: { inTable: false, head: false, cols: 2, align: '' } });
   assert.deepStrictEqual(labels(blk).slice(-2), ['数式を挿入…', '表']);
+});
+test('右クリック: 編集しているセル(テキストエリア)では、表の操作のメニューを出さず、貼り付けなどのメニューにする', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'app.js'), 'utf8').replace(/\r\n/g, '\n');
+  const i = src.indexOf("e.target.closest('#preview td, #preview th')");
+  assert.ok(i > 0);
+  const head = src.slice(i, src.indexOf('e.preventDefault()', i));
+  assert.match(head, /closest\('input, textarea'\)\) return;/);
+  // 編集欄を開いたまま別の所を右クリック: 閉じるだけで、そこを編集にしない(左クリックだけ移る)。押したセルは閉じる前に覚える
+  assert.match(src, /if \(e\.button !== 0\) \{ if \(e\.button === 2 && d && d\.row != null\) peRight = \{ d: d, at: Date\.now\(\) \}; return; \}\n\s*peNext = d;/);
+  assert.match(head, /peRightCell\(\)/);
+  // セルの編集欄はテキストエリア
+  assert.match(src, /const inp = document\.createElement\('textarea'\);\n\s*inp\.rows = 1;\n\s*inp\.className = 'pe-cell';/);
 });

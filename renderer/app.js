@@ -57,6 +57,9 @@
   // プレビューでの編集の状態(「プレビューでの編集」を参照。表示の切り替えやメモの移動で閉じるので、ここで用意する)
   const pe = { box: null, holder: null, el: null, kind: '', s: 0, e: 0, n: 0, pre: '', post: '', hasPost: false, start: '', row: 0, col: 0, html: '', init: '' };
   let peComposing = false, peNext = null, peLastCell = null, peCaret = null;
+  // 編集欄を開いたまま別のセルを右クリックしたとき、閉じる前に調べたセル({ d: { row, col }, at })。その右クリックのメニューで使う
+  let peRight = null;
+  const peRightCell = () => peRight && Date.now() - peRight.at < 2000 ? peRight.d : null;
   const peUndo = [], peRedo = [];
   const cur = () => S.notes.find(n => n.id === S.active);
   const sorted = () => S.notes.slice().sort((a, b) => b.t - a.t);
@@ -3533,6 +3536,7 @@
   // 編集欄の外を押したら閉じる(押した場所がプレビューのかたまりなら、閉じたあとでそこを編集にする)
   document.addEventListener('mousedown', e => {
     peNext = null;
+    peRight = null;
     if (!pe.box || pe.holder.contains(e.target)) return;
     // ダイアログ(数式エディタなど)の中と背景は、編集欄を開いたまま押せる(閉じたあと、編集欄に戻って続けられる)
     if (!$('modal').hidden) return;
@@ -3545,6 +3549,9 @@
       if (d.line != null && d.line >= end) d.line += delta;
       if (d.row != null && d.row >= end) d.row += delta;
     }
+    // 右クリックなどは閉じるだけ(そこを編集にしない。編集していないときと同じ右クリックのメニューにする)。
+    // 閉じると表の列の幅が変わって、押した所がセルから外れることがあるので、閉じる前に調べたセルを覚えておく(peRightCell)
+    if (e.button !== 0) { if (e.button === 2 && d && d.row != null) peRight = { d: d, at: Date.now() }; return; }
     peNext = d;
     if (d) e.preventDefault();   // 作り直した表示で文字の選択を始めない
   }, true);
@@ -3671,10 +3678,14 @@
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); peUndoRedo(false); }
     else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); peUndoRedo(true); }
   });
-  // 表のセルを右クリック: 表の操作のメニュー
+  // 表のセルを右クリック: 表の操作のメニュー。
+  // 編集しているセル(編集欄)の右クリックは、ここでは扱わない(貼り付けなどのメニューに「表」を足して main.js が出す)
   document.addEventListener('contextmenu', async e => {
-    const cell = e.target.closest && e.target.closest('#preview td, #preview th');
-    if (!cell || !peAllowed() || e.target.closest('input')) return;
+    let cell = e.target.closest && e.target.closest('#preview td, #preview th');
+    // 右ボタンで編集欄を閉じて、表が縮んでセルから外れたときは、閉じる前に調べたセル
+    const rc = !cell && e.target.closest && $('preview').contains(e.target) ? peRightCell() : null;
+    if (rc) cell = peCellEl(rc.row, rc.col);
+    if (!cell || !peAllowed() || e.target.closest('input, textarea')) return;
     if (!window.getSelection().isCollapsed && window.getSelection().toString().trim()) return;
     e.preventDefault();
     const tr = cell.closest('tr[data-line]');
@@ -3694,6 +3705,7 @@
   document.addEventListener('contextmenu', async e => {
     const t = e.target;
     if (!t.closest || !$('preview').contains(t) || t.closest('td, th, a, img, .math, .diagram, [data-att], input, textarea, .footnotes') || !peAllowed()) return;
+    if (peRightCell() && peCellEl(peRightCell().row, peRightCell().col)) return;   // 右クリックしたのはセル(表の操作のメニューは上で出す)
     if (!window.getSelection().isCollapsed && window.getSelection().toString().trim()) return;
     e.preventDefault();
     const blk = t.closest('[data-line]');
