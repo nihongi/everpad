@@ -48,6 +48,7 @@
       "pasteclip.js",
       "mdimages.js",
       "mdexport.js",
+      "obsimport.js",
       "ziplite.js",
       "build/icon.ico",
       "build/icon.png",

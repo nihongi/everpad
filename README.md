@@ -327,6 +327,14 @@ On macOS, Ctrl becomes ⌘, and some keys are different (see "macOS and Linux (u
 - In Explorer, select files and choose Send to → EverPad to import them. EverPad starts if it is not running. To add EverPad to the "Send to" menu, check the box in the installer, or check Add to the "Send to" menu in File → Settings… at any time (uncheck it to remove it). Dropping files onto the EverPad icon also imports them. Dropping files onto the EverPad window still attaches them.
 - The encoding is detected automatically: UTF-8 (with or without BOM), UTF-16, Shift_JIS, EUC-JP and ISO-2022-JP. Line breaks are converted to LF. Files larger than 10 MB, files that are not text, and files with data that cannot be read as text are not imported; the reason is shown, including where the unreadable data is (for example, "Read as Shift_JIS, line 12, character 5 … (0x82 0xFF)").
 - Images that a Markdown file refers to with a relative path (`![…](images/a.png)` or `<img src="images/a.png">`) and that are in the same folder as the file or below it are imported as attachments of the new note, and the references are changed to point to them (as with a README with screenshots). Images elsewhere (`../`, other drives) and images on the web are left as they are; references in code are not changed.
+- Files inside an Obsidian vault (a folder with a `.obsidian` folder in it or above it) are imported with Obsidian-only syntax rewritten into EverPad syntax (the message at the end says "Obsidian syntax was converted to EverPad syntax."). Files outside a vault are imported as before. What is rewritten:
+  - Images and files: `![[a.png]]`, `![[a.png|300]]` (width), `![caption|300](a.png)`, `![[Document.pdf]]` and so on. They are imported as attachments wherever they are in the vault (also when written with `../` or by file name only). Folders whose names start with `.` (such as `.obsidian` and `.trash`) and files outside the vault are not imported.
+  - Links to notes, `[[Note]]`, `[[Note#Heading|Alias]]` and `[text](Note.md)`: a link to the EverPad note if that note was imported at the same time, otherwise just the text (the alias, if any). An embedded note, `![[Note]]`, also becomes a link. To keep the links between notes in a vault, select the files together and import them at once.
+  - Callouts such as `> [!tip]- Title`: an EverPad alert (Note, Tip, Important, Warning or Caution). The title becomes a bold first line in the alert, and the fold markers `+` and `-` are removed.
+  - `==highlight==` becomes `<mark>highlight</mark>`, `%%comment%%` becomes `<!-- comment -->` (hidden in the preview), and an inline footnote `^[…]` becomes an ordinary footnote. A block ID at the end of a line (`^abc123`) is removed.
+  - If the text does not start with a heading and the front matter has no `title`, `# file name` is added at the top (in Obsidian, the file name is the title).
+  - Check Turn #tags in Obsidian notes into tags in File → Settings… to also add the `#tags` in the text to `tags` in the front matter (the text is not changed; off at first).
+  - Code blocks, code, formulas and the front matter are not changed. PDF page numbers (`#page=3`) and highlight colors are not used.
 - An imported note belongs to EverPad and has no link to the original file; EverPad does not record where it was imported from.
 - File → Export → Text File… (`Ctrl+Shift+E`) saves the current note as a `.txt` or `.md` file (UTF-8 without BOM, CRLF line breaks). While the history is shown, the version being viewed is exported. The text is saved exactly as written, and attachments are not included. To include them, or to show the file on GitHub, use File → Export → Markdown….
 
@@ -652,6 +660,7 @@ docexport.js     Building AsciiDoc, Word and LaTeX files for File → Export (te
 mdexport.js      Building Markdown files with their images and attachments for File → Export (testable without Electron)
 datalock.js      The marker file that lets only one EverPad edit a data folder, and hands editing over between them (testable without Electron)
 textcodec.js     Detecting the encoding of imported text files (testable without Electron)
+obsimport.js     Rewriting Obsidian-only syntax and finding images and files in the vault when importing from an Obsidian vault (testable without Electron)
 pasteclip.js     Checking the temporary image files that Word and Excel copy, before they are added as attachments (testable without Electron)
 archive.js       EverPad archives: building, checking and reading (testable without Electron)
 ziplite.js       Minimal ZIP reading and writing for archives, using Node.js zlib (testable without Electron)
@@ -1027,6 +1036,14 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
 - エクスプローラーでファイルを選び、「送る」→「EverPad」でも取り込めます。EverPad が起動していなければ起動します。「送る」メニューに追加するには、インストール時にチェックボックスを付けるか、いつでも「ファイル」→「設定…」の「「送る」メニューに登録する」にチェックを付けます(外すと解除します)。EverPad のアイコンにファイルをドラッグ&ドロップしても取り込めます。EverPad のウィンドウへのドラッグ&ドロップは、これまでどおり添付になります。
 - 文字コードは自動で見分けます(UTF-8(BOM あり・なし)、UTF-16、Shift_JIS、EUC-JP、ISO-2022-JP)。改行は LF にそろえます。10MB を超えるファイル、テキストでないファイル、文字として読めないデータを含むファイルは取り込まず、理由を表示します。読めないデータがあるときは「Shift_JIS として 12行目の 5文字目…(0x82 0xFF)」のように場所も示します。
 - Markdown のファイルが相対パスで指している画像(`![…](images/a.png)` や `<img src="images/a.png">`)のうち、そのファイルと同じフォルダかその下にあるものは、新しいメモの添付として取り込み、参照もその添付に書き換えます(スクリーンショット入りの README など)。ほかの場所(`../` や別のドライブ)の画像と Web 上の画像はそのまま残し、コードの中の参照は書き換えません。
+- Obsidian の保管庫(そのフォルダか上のフォルダに `.obsidian` フォルダがあるフォルダ)の中のファイルは、Obsidian だけの書き方も EverPad の書き方に直して取り込みます(取り込み終わりの知らせに「Obsidian の書き方は、EverPad の書き方に直しました。」と出ます)。保管庫の外のファイルは、これまでどおりです。直すのは次のものです。
+  - 画像とファイル: `![[a.png]]`・`![[a.png|300]]`(幅)・`![説明|300](a.png)`・`![[資料.pdf]]` など。保管庫の中のどこにあっても(`../` で指すものや、ファイル名だけで書いたものも)、添付として取り込みます。`.obsidian` や `.trash` など `.` で始まるフォルダと、保管庫の外のファイルは取り込みません。
+  - メモへのリンク `[[メモ名]]`・`[[メモ名#見出し|別名]]`・`[文字](メモ名.md)`: 行き先のメモを一緒に取り込んだときは EverPad のメモへのリンクに、そうでなければ文字(別名があれば別名)にします。別のメモの埋め込み `![[メモ名]]` もリンクにします。保管庫のメモどうしのリンクを保つには、ファイルをまとめて選んで、一度にインポートしてください。
+  - コールアウト `> [!tip]- 題` など: EverPad の注意書き(注記・ヒント・重要・警告・注意)にします。題は注意書きの1行目に太字で入れ、たたむ印の `+`・`-` は外します。
+  - `==強調==` は `<mark>強調</mark>` に、`%%コメント%%` は `<!-- コメント -->`(プレビューでは見えません)に、文中の脚注 `^[…]` はふつうの脚注にします。行末の `^abc123`(ブロックの目印)は外します。
+  - 本文が見出しで始まらず、フロントマターに `title` も無いときは、先頭に「# ファイル名」を入れます(Obsidian ではファイル名がタイトルのため)。
+  - 「ファイル」→「設定…」の「Obsidian のメモの本文の #タグ を、タグにする」にチェックを付けると、本文の `#タグ` をフロントマターの `tags` にも足します(本文はそのままです。初めはオフです)。
+  - コードブロック・コード表記・数式・フロントマターの中は書き換えません。PDF のページの指定(`#page=3`)と強調の色は使いません。
 - 取り込んだメモは EverPad のメモで、元のファイルとは関係を持ちません(どこから取り込んだかも記録しません)。
 - 「ファイル」→「エクスポート」→「テキストファイル…」(`Ctrl+Shift+E`)で、今のメモを `.txt` か `.md` のファイルに保存します(UTF-8・BOM なし、改行は CRLF)。履歴の表示中は、見ている版を書き出します。本文は書いたままで、添付は含まれません。添付も書き出すときや、GitHub などで見せるときは、「エクスポート」→「Markdown…」を使ってください。
 
@@ -1352,6 +1369,7 @@ docexport.js     「エクスポート」の AsciiDoc・Word・LaTeX のファ�
 mdexport.js      「エクスポート」の Markdown のファイルの組み立てと、画像・添付ファイルの書き出し(Electron なしでテストできる)
 datalock.js      同じ保存先を編集する EverPad を1つにする目印のファイルと、編集の引き継ぎ(Electron なしでテストできる)
 textcodec.js     取り込むテキストファイルの文字コードの判定(Electron なしでテストできる)
+obsimport.js     Obsidian の保管庫からのインポートで、Obsidian だけの書き方を直し、保管庫の中の画像・ファイルを探す(Electron なしでテストできる)
 pasteclip.js     Word・Excel がコピーした画像の一時ファイルを、添付にする前に確かめる(Electron なしでテストできる)
 archive.js       EverPad アーカイブの作成・検査・読み込み(Electron なしでテストできる)
 ziplite.js       アーカイブに使う最小限の ZIP の読み書き。Node.js の zlib を使う(Electron なしでテストできる)

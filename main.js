@@ -23,6 +23,7 @@ const { spawn } = require('child_process');
 const pageexport = require('./pageexport');
 const docexport = require('./docexport');
 const mdImages = require('./mdimages');
+const obsImport = require('./obsimport');
 const mdExport = require('./mdexport');
 // インポートした Markdown の画像で、メモができたら添付にするもの(合言葉 → [{ path, name, id }])。readTextFile が作り、import:images で使う
 const pendingImportImages = new Map();
@@ -891,7 +892,7 @@ function importMessage(r) {
   if (r.reason === 'tooLarge') return T('impTooLarge', { mb: MAX_IMPORT / 1024 / 1024 });
   return T('impUndecodable', { enc: r.encoding, line: r.line, col: r.col, context: r.context, bytes: r.bytes.join(' ') });
 }
-function readTextFile(file) {
+function readTextFile(file, ctx) {
   const name = path.basename(file);
   try {
     const st = fs.statSync(file);
@@ -901,8 +902,19 @@ function readTextFile(file) {
     if (!r.ok) return { name: name, ok: false, message: importMessage(r) };
     // 本文の画像のうち、このファイルと同じフォルダかその下にあるものは、メモができてから添付にする(mdimages.js)。
     // 画面には、取り込むファイルの場所ではなく、合言葉(images)だけを渡す
-    const li = mdImages.localImages(r.text, file);
+    // Obsidian の保管庫(上に .obsidian があるフォルダ)の中のファイルは、Obsidian だけの書き方も直す(obsimport.js)
+    const vault = obsImport.findVault(file);
+    const li = vault
+      ? obsImport.convert(r.text, file, vault, { tags: importPrefs().obsTags, cache: ctx && ctx.vaults })
+      : mdImages.localImages(r.text, file);
     const item = { name: name, ok: true, text: li.text, encoding: r.encoding };
+    if (vault) {
+      // メモへのリンクの行き先(保管庫の中の .md)。画面には渡さず、runImport が「一緒に取り込んだファイルの何番目か」に直す
+      item.obs = true;
+      item.links = li.links.map(l => ({ display: l.display }));
+      Object.defineProperty(item, 'linkPaths', { value: li.links.map(l => obsImport.resolveNote(l.target, file, vault, ctx && ctx.vaults)) });
+      try { Object.defineProperty(item, 'realPath', { value: fs.realpathSync(file) }); } catch (e) { /* リンクの行き先にならないだけ */ }
+    }
     if (li.files.length) {
       const token = crypto.randomBytes(16).toString('hex');
       pendingImportImages.set(token, li.files);
@@ -977,12 +989,17 @@ async function runImport(files) {
   let flushed = null;
   const flushOnce = () => flushed || (flushed = flushRenderer());
   const items = [];
+  const ctx = { vaults: new Map() };   // 同じ保管庫から何件も取り込むときに、保管庫の一覧を使い回す
   for (const file of files) {
     // 保存先を読み取り専用で開いているときは、取り込まない(読めなかったファイルと同じ一覧で知らせる)
     if (store.readOnly) { items.push({ name: path.basename(file), ok: false, message: T('dirRoBlocked') }); continue; }
     if (startsWithZip(file)) { const r = await importArchive(file, flushOnce); if (r) items.push(r); }
-    else items.push(readTextFile(file));
+    else items.push(readTextFile(file, ctx));
   }
+  // Obsidian のメモへのリンク: 行き先が一緒に取り込んだファイルなら、その番号(key)。画面がメモを作ってから note: のリンクにする
+  const keyOf = new Map();
+  items.forEach((it, k) => { it.key = k; if (it.realPath) keyOf.set(it.realPath, k); });
+  for (const it of items) if (it.links) it.links.forEach((l, i) => { const p = it.linkPaths[i]; l.to = p && keyOf.has(p) ? keyOf.get(p) : -1; });
   if (!items.length || !win || win.isDestroyed()) return;
   win.webContents.send('import:texts', items);
   if (win.isMinimized()) win.restore();
@@ -1543,8 +1560,14 @@ function prefsAll() {
     langs: [{ id: 'ja', label: '日本語' }, { id: 'en', label: 'English' }],
     update: isStore ? null : { checkOnStart: updater.updatePrefs(readConfig()).checkOnStart },
     searchHist: (h => ({ on: h.on, n: h.q.length + h.fr.length }))(searchHist()),
-    sendTo: canSendTo() ? fs.existsSync(sendToLink()) : null
+    sendTo: canSendTo() ? fs.existsSync(sendToLink()) : null,
+    import: importPrefs()
   };
+}
+/* インポートの設定: obsTags は、Obsidian の保管庫から取り込むとき、本文の #タグ をフロントマターの tags にも足すか(既定はオフ) */
+function importPrefs() {
+  const c = readConfig().import || {};
+  return { obsTags: c.obsTags === true };
 }
 const EDIT_BOOL = ['autoIndent', 'autoList', 'lineHl', 'scrollPast', 'pasteRich'];
 ipcMain.handle('prefs:get', e => (fromOurWindow(e) ? prefsAll() : null));
@@ -1555,6 +1578,7 @@ ipcMain.handle('prefs:set', async (e, key, value) => {
   else if (key === 'noteColor' && value && typeof value === 'object') setEditPref(key, NoteColor.sanitize(value));
   else if (key === 'checkOnStart' && typeof value === 'boolean' && !isStore) setUpdatePref({ checkOnStart: value });
   else if (key === 'sendTo' && typeof value === 'boolean' && canSendTo()) setSendTo(value);
+  else if (key === 'obsTags' && typeof value === 'boolean') { try { writeConfig(Object.assign(readConfig(), { import: Object.assign(importPrefs(), { obsTags: value }) })); } catch (e) { /* 覚えられなかった */ } }
   else if (key === 'searchHist' && typeof value === 'boolean') setSearchHist(emptySearchHist(value));   // オフにすると覚えた言葉も消す
   else if (key === 'searchHistClear' && value === true) setSearchHist(emptySearchHist(searchHist().on));
   else if (key === 'lang' && I18N.LANGS.includes(value)) { setLang(value); return null; }   // 画面を読み直す

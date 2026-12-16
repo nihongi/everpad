@@ -5492,6 +5492,9 @@
     shRow.append(shText.t, shBtn);
     sr.appendChild(shRow);
     shPaint();
+    // インポート: Obsidian の保管庫から取り込むとき、本文の #タグ をフロントマターにも足すか(既定はオフ)
+    const im = section(T('setImport'));
+    check(im, T('setObsTags'), T('setObsTagsHint'), P.import && P.import.obsTags, v => setPref('obsTags', v));
     const ot = section(T('setOther'));
     if (P.update) check(ot, T('setCheckOnStart'), null, P.update.checkOnStart, v => setPref('checkOnStart', v));
     // 「送る」メニューへの登録(Windows のインストール版と portable 版)。作れなかったときは、実際の状態に戻す
@@ -5584,6 +5587,13 @@
     const bad = items.filter(i => !i.ok).map(i => ({ name: i.name, message: i.message }));
     let last = null, made = 0, lastItem = null;
     let lastArc = null;
+    // 先に、取り込むファイルのメモをすべて作る(Obsidian のメモどうしのリンクを、作ったメモへのリンクにするため。key → メモ)
+    const madeBy = new Map();
+    for (const it of items.filter(i => i.ok && i.kind !== 'archive')) {
+      const n = await makeNote();
+      if (!n) { bad.push({ name: it.name, message: T('createFailed') }); continue; }
+      madeBy.set(it.key, n);
+    }
     for (const it of items.filter(i => i.ok)) {
       if (it.kind === 'archive') {
         const n = await adoptNote(it.id);
@@ -5591,16 +5601,19 @@
         last = n; lastItem = it; lastArc = n; made++;
         continue;
       }
-      const n = await makeNote();
-      if (!n) { bad.push({ name: it.name, message: T('createFailed') }); continue; }
-      // 本文の画像(ファイルと同じフォルダかその下にあるもの)を、本文より先に添付にする(本文は main.js が attach: に書き換えてある)
+      const n = madeBy.get(it.key);
+      if (!n) continue;
+      // 本文の画像(ファイルと同じフォルダかその下にあるもの。Obsidian の保管庫なら保管庫の中のファイルも)を、本文より先に添付にする
+      // (本文は main.js が attach: に書き換えてある)
       if (it.images) {
         let r = { saved: 0, failed: it.imageCount || 0 };
         try { r = await api.importImages(it.images, n.id); } catch (e) { /* 入らなかった分を知らせる */ }
         it.imagesSaved = r.saved;
-        if (r.failed) bad.push({ name: it.name, message: T('impImagesFailed', { n: r.failed }) });
+        if (r.failed) bad.push({ name: it.name, message: T(it.obs ? 'impObsFilesFailed' : 'impImagesFailed', { n: r.failed }) });
       }
-      if (it.text) { const op = makeOp('', it.text, Date.now()); n.ops.push(op); n.text = it.text; syncMeta(n); queueOp(n, op); }
+      // Obsidian のメモへのリンク: 一緒に取り込んだメモへのリンクにする(無ければ文字だけ)
+      const text = it.obs ? obsNoteLinks(it.text || '', it.links, k => (madeBy.get(k) || {}).id || null) : it.text;
+      if (text) { const op = makeOp('', text, Date.now()); n.ops.push(op); n.text = text; syncMeta(n); queueOp(n, op); }
       S.notes.push(n);
       last = n; lastItem = it; made++;
     }
@@ -5619,8 +5632,9 @@
       box.appendChild(ul);
       openModal(T('impErrTitle'), box);
     } else if (made === 1 && lastArc) toast(T(lastItem.replaced ? 'arcReplaced' : 'arcDone', { title: shownTitle(lastArc.title) }));
-    else if (made === 1) toast(T('impDone', { name: lastItem.name, enc: lastItem.encoding }) + (lastItem.imagesSaved ? T('impImages', { n: lastItem.imagesSaved }) : ''));
-    else if (made > 1) toast(T('impDoneN', { n: made }));
+    else if (made === 1) toast(T('impDone', { name: lastItem.name, enc: lastItem.encoding }) + (lastItem.obs ? T('impObs') : '')
+      + (lastItem.imagesSaved ? T(lastItem.obs ? 'impObsFiles' : 'impImages', { n: lastItem.imagesSaved }) : ''));
+    else if (made > 1) toast(T('impDoneN', { n: made }) + (items.some(i => i.ok && i.obs) ? T('impObs') : ''));
   });
   /* main.js が保存先に書いたメモを読み込み、一覧に入れる(同じ ID が既にあれば、中身を差し替える) */
   async function adoptNote(id) {
