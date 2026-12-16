@@ -198,13 +198,15 @@ function addTags(text, names) {
   const add = [];
   for (const n of names) { const k = C.tagKey(n); if (k && !have.has(k)) { have.add(k); add.push(n); } }
   if (!add.length) return text;
-  const list = ind => add.map(n => '\n' + ind + '- ' + n).join('');
+  // YAML で特別な意味のある文字を含む名前(フォルダの名前など)は、引用符で囲む(EverPad は引用符を外して読む)
+  const q = n => (/[:#,[\]{}&*!|>'"%@`]/.test(n) || /^[\s?-]|\s$/.test(n) ? '"' + n.replace(/"/g, '') + '"' : n);
+  const list = ind => add.map(n => '\n' + ind + '- ' + q(n)).join('');
   if (!fm) return '---\ntags:' + list('  ') + '\n---\n' + (text && !/^\s*\n/.test(text) ? '\n' : '') + text;
   const e = fm.entries.find(x => x.tags);
   if (!e) return text.slice(0, fm.close) + 'tags:' + list('  ') + '\n' + text.slice(fm.close);
   const at = fm.tagsAt;
-  if (e.value[0] === '[') return text.slice(0, at) + (/\[\s*$/.test(text.slice(0, at)) ? '' : ', ') + add.join(', ') + text.slice(at);
-  if (e.value) return text.slice(0, at) + ', ' + add.join(', ') + text.slice(at);
+  if (e.value[0] === '[') return text.slice(0, at) + (/\[\s*$/.test(text.slice(0, at)) ? '' : ', ') + add.map(q).join(', ') + text.slice(at);
+  if (e.value) return text.slice(0, at) + ', ' + add.map(q).join(', ') + text.slice(at);
   const im = e.more.map(l => /^([ \t]*)-/.exec(l)).find(Boolean);
   return text.slice(0, at) + list(im ? im[1] : '  ') + text.slice(at);
 }
@@ -237,7 +239,7 @@ function fixComments(text) {
 }
 
 /* text(mdFile の中身)を書き換える。opts: { tags: 本文の #タグ をフロントマターにも足す, cache: 保管庫の一覧を使い回す Map }。
-   返すのは { text, files: [{ path, name, id }], links: [{ target, display }] }。
+   返すのは { text, files: [{ path, name, id }], links: [{ target, display }], missing: [見つからない・取り込めないファイルの参照] }。
    text の中のメモへのリンクは LINK 番号 LINK の印になっている(links の番号。画面の側で obsNoteLinks がリンクか文字にする) */
 function convert(text, mdFile, vault, opts) {
   opts = opts || {};
@@ -246,7 +248,7 @@ function convert(text, mdFile, vault, opts) {
   try { noteDir = fs.realpathSync(path.dirname(mdFile)); } catch (e) { noteDir = vault; }
   let idx = null;
   const getIdx = () => idx || (idx = vaultIndex(vault, opts.cache));
-  const files = [], byPath = new Map(), links = [], notes = [], tags = [];
+  const files = [], byPath = new Map(), links = [], notes = [], tags = [], missing = [];
   let total = 0;
   // 添付にするファイル(実際のパス) → 添付の名前(取り込めなければ null)
   const take = p => {
@@ -288,6 +290,7 @@ function convert(text, mdFile, vault, opts) {
       const name = w.target.split('/').pop(), hit = find(w.target);
       if (hit && IMG.test(hit.p)) { const size = sizeOf(w.alias); return image(hit.id, size || !w.alias ? name : w.alias, size); }
       if (hit) return fileLink(hit.id, w.alias && !sizeOf(w.alias) ? w.alias : name);
+      missing.push(w.target);
       return w.alias && !sizeOf(w.alias) ? w.alias : name;
     }
     return noteLink(w);
@@ -297,6 +300,7 @@ function convert(text, mdFile, vault, opts) {
     const w = wikiParts(inner);
     if (w.target && looksFile(w.target)) {
       const text = w.alias || w.target.split('/').pop(), hit = find(w.target);
+      if (!hit) missing.push(w.target);
       return hit ? fileLink(hit.id, text) : text;
     }
     return noteLink(w);
@@ -310,7 +314,7 @@ function convert(text, mdFile, vault, opts) {
       .replace(/!\[([^\]\n]*)\]\(\s*(<[^>\n]*>|[^\s)]+)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g, (m, alt, ref) => {
         const q = refParts(ref);
         const hit = q && find(q.r);
-        if (!hit) return m;
+        if (!hit) { if (q && q.r) missing.push(q.r); return m; }
         const name = path.basename(hit.p);
         let a = alt, size = null;
         const bar = alt.lastIndexOf('|');
@@ -325,6 +329,7 @@ function convert(text, mdFile, vault, opts) {
         if (/\.md$/i.test(q.r)) return noteLink({ target: q.r.replace(/\.md$/i, ''), sub: q.sub, alias: text.trim() });
         if (!looksFile(q.r)) return m;
         const hit = find(q.r);
+        if (!hit) missing.push(q.r);
         return hit ? fileLink(hit.id, text.trim() || path.basename(hit.p)) : m;
       })
       // <img src="パス" …>
@@ -409,7 +414,7 @@ function convert(text, mdFile, vault, opts) {
   }
   // 5. 本文の #タグ をフロントマターにも
   if (opts.tags && tags.length) t = addTags(t, tags);
-  return { text: t, files: files, links: links };
+  return { text: t, files: files, links: links, missing: missing };
 }
 
 /* メモへのリンクの行き先(links の target)を、保管庫の中の .md の実際のパスにする。無ければ null */

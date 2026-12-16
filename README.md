@@ -327,7 +327,7 @@ On macOS, Ctrl becomes ⌘, and some keys are different (see "macOS and Linux (u
 - In Explorer, select files and choose Send to → EverPad to import them. EverPad starts if it is not running. To add EverPad to the "Send to" menu, check the box in the installer, or check Add to the "Send to" menu in File → Settings… at any time (uncheck it to remove it). Dropping files onto the EverPad icon also imports them. Dropping files onto the EverPad window still attaches them.
 - The encoding is detected automatically: UTF-8 (with or without BOM), UTF-16, Shift_JIS, EUC-JP and ISO-2022-JP. Line breaks are converted to LF. Files larger than 10 MB, files that are not text, and files with data that cannot be read as text are not imported; the reason is shown, including where the unreadable data is (for example, "Read as Shift_JIS, line 12, character 5 … (0x82 0xFF)").
 - Images that a Markdown file refers to with a relative path (`![…](images/a.png)` or `<img src="images/a.png">`) and that are in the same folder as the file or below it are imported as attachments of the new note, and the references are changed to point to them (as with a README with screenshots). Images elsewhere (`../`, other drives) and images on the web are left as they are; references in code are not changed.
-- Files inside an Obsidian vault (a folder with a `.obsidian` folder in it or above it) are imported with Obsidian-only syntax rewritten into EverPad syntax (the message at the end says "Obsidian syntax was converted to EverPad syntax."). Files outside a vault are imported as before. What is rewritten:
+- Files inside an Obsidian vault (a folder with a `.obsidian` folder in it or above it) are imported with Obsidian-only syntax rewritten into EverPad syntax (the message at the end says "Obsidian syntax was converted to EverPad syntax."). Files outside a vault are imported as before. To import a whole vault, see "Importing from Obsidian". What is rewritten:
   - Images and files: `![[a.png]]`, `![[a.png|300]]` (width), `![caption|300](a.png)`, `![[Document.pdf]]` and so on. They are imported as attachments wherever they are in the vault (also when written with `../` or by file name only). Folders whose names start with `.` (such as `.obsidian` and `.trash`) and files outside the vault are not imported.
   - Links to notes, `[[Note]]`, `[[Note#Heading|Alias]]` and `[text](Note.md)`: a link to the EverPad note if that note was imported at the same time, otherwise just the text (the alias, if any). An embedded note, `![[Note]]`, also becomes a link. To keep the links between notes in a vault, select the files together and import them at once.
   - Callouts such as `> [!tip]- Title`: an EverPad alert (Note, Tip, Important, Warning or Caution). The title becomes a bold first line in the alert, and the fold markers `+` and `-` are removed.
@@ -565,6 +565,22 @@ node tools/import-evernote.js <en_backup.db> <output folder> [--notebooks=tag|fo
 - Notes in the trash are not imported. Links in web clips whose `&` was escaped twice (`&amp;amp;`) are repaired.
 - A table of titles, notebooks and note IDs, with the number of attachments and anything to check, is written to `evernote-import-map.csv` (remove it from the folder you copy, or leave it; EverPad ignores it). `--read-only` imports every note as read-only. An unknown option stops the script with the usage message.
 
+### Importing from Obsidian
+
+A whole Obsidian vault can be converted to EverPad's format. (To import a few files, File → Import… is enough; see "Importing text files".)
+
+```
+node tools/import-obsidian.js <vault folder> <output folder> [--folders=tag|folder|none] [--body-tags] [--exclude=<folder>] [--read-only]
+```
+
+- The output folder must be empty or not exist yet, and must be outside the vault, so existing notes are never overwritten. Copy its contents into EverPad's data folder (`Documents\EverPad`) to read them, with EverPad closed. The vault is only read, not changed.
+- Every `.md` file in the vault becomes one note (`.jsonl`, `.md` and a `.files` folder for attachments). Folders whose names start with `.` (such as `.obsidian` and `.trash`) are skipped, and so are the folders given with `--exclude=` (for example `--exclude=Templates`; repeat it for several folders). Obsidian keeps no earlier versions, so the history starts with one version, dated when the file was last modified (the note's creation date is the file's creation date).
+- Obsidian-only syntax is rewritten the same way as File → Import… does for files in a vault (images and files, links to notes, callouts, highlights, comments, inline footnotes, block IDs and the title; see "Importing text files"). Because the whole vault is converted at once, every link to a note in the vault, `[[Note]]`, becomes a link to the imported note (`[text](note:ID)`); a link to a note that does not exist becomes its text.
+- Only the images and files that notes refer to are imported, as attachments of those notes. Files that no note refers to, and canvases (`.canvas`), are not imported; they are listed in the table below.
+- `--folders=tag` (the default) puts every note in the output folder and adds the folder path as a tag (`Work/Meetings`, so `tag:Work` also finds the notes in its subfolders). `--folders=folder` makes one output folder per top-level folder of the vault, which you can add as separate data folders (a link to a note in another data folder cannot be opened). `--folders=none` puts every note in the output folder without the folder.
+- `--body-tags` also adds the `#tags` in the text to `tags` in the front matter (the same as the setting in File → Settings…). `--read-only` imports every note as read-only.
+- A table of the original files, titles and note IDs, with the number of attachments and anything to check (links to notes that do not exist, images and files that were not found), is written to `obsidian-import-map.csv` (remove it from the folder you copy, or leave it; EverPad ignores it). An unknown option stops the script with the usage message.
+
 ### Building it yourself
 
 This section is for building EverPad from the source. To use EverPad, the files under "Download" are enough.
@@ -669,7 +685,7 @@ renderer/        The UI (index.html / styles.css / app.js), the history, Markdow
                  turning pasted formatted text (HTML) into Markdown (htmlmd.js),
                  the emoji list for emoji shortcodes (emoji.js, made from gemoji by tools/make-emoji.js),
                  and the Markdown Guide window (help.html / help.css / help.js / help-content.js)
-tools/           The Etherpad import tool (import-etherpad.js), the Evernote import tool (import-evernote.js and evernote-dump.py), the script that copies KaTeX into renderer/vendor/katex (vendor-katex.js),
+tools/           The Etherpad import tool (import-etherpad.js), the Evernote import tool (import-evernote.js and evernote-dump.py), the Obsidian import tool (import-obsidian.js), the script that copies KaTeX into renderer/vendor/katex (vendor-katex.js),
                  the script that copies Mermaid into renderer/vendor/mermaid (vendor-mermaid.js),
                  the script that makes the Microsoft Store icons (make-store-assets.js), the script that makes renderer/emoji.js from gemoji (make-emoji.js),
                  the script that makes the portable exe unpack to a folder of its own for each launch (portable-unpack.js; runs before npm run dist),
@@ -1036,7 +1052,7 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
 - エクスプローラーでファイルを選び、「送る」→「EverPad」でも取り込めます。EverPad が起動していなければ起動します。「送る」メニューに追加するには、インストール時にチェックボックスを付けるか、いつでも「ファイル」→「設定…」の「「送る」メニューに登録する」にチェックを付けます(外すと解除します)。EverPad のアイコンにファイルをドラッグ&ドロップしても取り込めます。EverPad のウィンドウへのドラッグ&ドロップは、これまでどおり添付になります。
 - 文字コードは自動で見分けます(UTF-8(BOM あり・なし)、UTF-16、Shift_JIS、EUC-JP、ISO-2022-JP)。改行は LF にそろえます。10MB を超えるファイル、テキストでないファイル、文字として読めないデータを含むファイルは取り込まず、理由を表示します。読めないデータがあるときは「Shift_JIS として 12行目の 5文字目…(0x82 0xFF)」のように場所も示します。
 - Markdown のファイルが相対パスで指している画像(`![…](images/a.png)` や `<img src="images/a.png">`)のうち、そのファイルと同じフォルダかその下にあるものは、新しいメモの添付として取り込み、参照もその添付に書き換えます(スクリーンショット入りの README など)。ほかの場所(`../` や別のドライブ)の画像と Web 上の画像はそのまま残し、コードの中の参照は書き換えません。
-- Obsidian の保管庫(そのフォルダか上のフォルダに `.obsidian` フォルダがあるフォルダ)の中のファイルは、Obsidian だけの書き方も EverPad の書き方に直して取り込みます(取り込み終わりの知らせに「Obsidian の書き方は、EverPad の書き方に直しました。」と出ます)。保管庫の外のファイルは、これまでどおりです。直すのは次のものです。
+- Obsidian の保管庫(そのフォルダか上のフォルダに `.obsidian` フォルダがあるフォルダ)の中のファイルは、Obsidian だけの書き方も EverPad の書き方に直して取り込みます(取り込み終わりの知らせに「Obsidian の書き方は、EverPad の書き方に直しました。」と出ます)。保管庫の外のファイルは、これまでどおりです。保管庫を丸ごと取り込むときは、「Obsidian からの取り込み」を見てください。直すのは次のものです。
   - 画像とファイル: `![[a.png]]`・`![[a.png|300]]`(幅)・`![説明|300](a.png)`・`![[資料.pdf]]` など。保管庫の中のどこにあっても(`../` で指すものや、ファイル名だけで書いたものも)、添付として取り込みます。`.obsidian` や `.trash` など `.` で始まるフォルダと、保管庫の外のファイルは取り込みません。
   - メモへのリンク `[[メモ名]]`・`[[メモ名#見出し|別名]]`・`[文字](メモ名.md)`: 行き先のメモを一緒に取り込んだときは EverPad のメモへのリンクに、そうでなければ文字(別名があれば別名)にします。別のメモの埋め込み `![[メモ名]]` もリンクにします。保管庫のメモどうしのリンクを保つには、ファイルをまとめて選んで、一度にインポートしてください。
   - コールアウト `> [!tip]- 題` など: EverPad の注意書き(注記・ヒント・重要・警告・注意)にします。題は注意書きの1行目に太字で入れ、たたむ印の `+`・`-` は外します。
@@ -1274,6 +1290,22 @@ node tools/import-evernote.js <en_backup.db> <出力フォルダ> [--notebooks=t
 - ごみ箱のノートは取り込みません。Web クリップのリンクのうち、`&` が二重にエスケープされたもの(`&amp;amp;`)は直します。
 - 題名・ノートブックとメモの ID の対応表を、添付の数や注意と一緒に `evernote-import-map.csv` に出力します(コピーする中身から外しても、残しても構いません。EverPad は読みません)。`--read-only` を付けると、すべてのメモを読み取り専用で取り込みます。知らないオプションを付けたときは、使い方を出して止まります。
 
+### Obsidian からの取り込み
+
+Obsidian の保管庫を丸ごと、EverPad の形式に変換できます(数件のファイルを取り込むだけなら、「ファイル」→「インポート…」で足ります。「テキストファイルのインポート」を見てください)。
+
+```
+node tools/import-obsidian.js <保管庫のフォルダ> <出力フォルダ> [--folders=tag|folder|none] [--body-tags] [--exclude=<フォルダ>] [--read-only]
+```
+
+- 今あるメモを上書きしないよう、出力フォルダは、空のフォルダか、まだ無いフォルダで、保管庫の外にします。出力フォルダの中身を EverPad の保存先(`ドキュメント\EverPad`)にコピーすると読めます。コピーは EverPad を閉じてから行ってください。保管庫は読むだけで、書き換えません。
+- 保管庫の中の `.md` のファイルごとに、EverPad のメモが1つ(`.jsonl` と `.md`、添付は `.files` のフォルダ)できます。`.obsidian` や `.trash` など `.` で始まるフォルダと、`--exclude=` で指定したフォルダ(たとえば `--exclude=Templates`。いくつもあるときは繰り返します)は変換しません。Obsidian に過去の版は無いので、履歴は1版で、その日時はファイルを最後に更新した日時です(メモの作成日時は、ファイルの作成日時です)。
+- Obsidian だけの書き方は、「ファイル」→「インポート…」で保管庫の中のファイルを取り込むときと同じように直します(画像とファイル、メモへのリンク、コールアウト、強調、コメント、文中の脚注、ブロックの目印、タイトル。「テキストファイルのインポート」を見てください)。保管庫を丸ごと一度に変換するので、保管庫の中のメモへのリンク `[[メモ名]]` は、すべて取り込んだメモへのリンク(`[文字](note:ID)`)になります。無いメモへのリンクは文字にします。
+- 取り込む画像とファイルは、メモが参照しているものだけで、そのメモの添付にします。どのメモからも参照されていないファイルと、canvas(`.canvas`)は取り込まず、下の対応表に並べます。
+- `--folders=tag`(デフォルト)は、すべてのメモを出力フォルダに入れ、フォルダの道筋をタグにします(`仕事/会議` にするので、`tag:仕事` で、その下のフォルダのメモもまとめて探せます)。`--folders=folder` は、保管庫のいちばん上のフォルダごとに出力のフォルダを分けます(それぞれを別の保存先にできます。別の保存先のメモへのリンクは開けません)。`--folders=none` は、すべてのメモを出力フォルダに入れ、フォルダのことは残しません。
+- `--body-tags` を付けると、本文の `#タグ` をフロントマターの `tags` にも足します(「ファイル」→「設定…」の設定と同じです)。`--read-only` を付けると、すべてのメモを読み取り専用で取り込みます。
+- 元のファイル・題名とメモの ID の対応表を、添付の数や注意(無いメモへのリンク、見つからなかった画像・ファイル)と一緒に `obsidian-import-map.csv` に出力します(コピーする中身から外しても、残しても構いません。EverPad は読みません)。知らないオプションを付けたときは、使い方を出して止まります。
+
 ### 自分でビルドする
 
 ここからは、ソースから EverPad を作る人向けの説明です。使うだけなら、「ダウンロード」のファイルで足ります。
@@ -1378,7 +1410,7 @@ renderer/        画面(index.html / styles.css / app.js)、履歴・Markdown・
                  貼り付けた整形された文書(HTML)を Markdown にする処理(htmlmd.js)、
                  絵文字ショートコードの一覧(emoji.js。tools/make-emoji.js が gemoji から作る)、
                  「Markdown の書き方」の画面(help.html / help.css / help.js / help-content.js)
-tools/           Etherpad からの取り込みツール(import-etherpad.js)、Evernote からの取り込みツール(import-evernote.js と evernote-dump.py)、KaTeX を renderer/vendor/katex にコピーするスクリプト(vendor-katex.js)、
+tools/           Etherpad からの取り込みツール(import-etherpad.js)、Evernote からの取り込みツール(import-evernote.js と evernote-dump.py)、Obsidian からの取り込みツール(import-obsidian.js)、KaTeX を renderer/vendor/katex にコピーするスクリプト(vendor-katex.js)、
                  Mermaid を renderer/vendor/mermaid にコピーするスクリプト(vendor-mermaid.js)、
                  Microsoft Store 版のアイコンを作るスクリプト(make-store-assets.js)、gemoji から renderer/emoji.js を作るスクリプト(make-emoji.js)、
                  portable 版の exe が起動ごとに別のフォルダへ展開するようにするスクリプト(portable-unpack.js。npm run dist の前に動く)、
