@@ -537,10 +537,10 @@ function cursorInfo(text, pos) {
   const ls = text.lastIndexOf('\n', pos - 1) + 1;
   return { line: line, col: countChars(text.slice(ls, pos)) + 1 };
 }
-/* 選んだ文字列の文字数(改行は数えない)と行数(最後の改行だけで次の行に入ったときは数えない) */
+/* 選んだ文字列の文字数(改行は数えない)・単語数(textStats と同じ数え方)と行数(最後の改行だけで次の行に入ったときは数えない) */
 function selectionInfo(s) {
   const nl = (s.match(/\n/g) || []).length;
-  return { chars: countChars(s) - nl, lines: s ? nl + 1 - (s.length > 1 && s.endsWith('\n') ? 1 : 0) : 0 };
+  return { chars: countChars(s) - nl, words: (s.match(WORD_RE) || []).length, lines: s ? nl + 1 - (s.length > 1 && s.endsWith('\n') ? 1 : 0) : 0 };
 }
 
 /* メモ全体の文字数・単語数・行数(Notepad++ の「要約」と同じ数え方)

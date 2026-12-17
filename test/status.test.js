@@ -21,12 +21,39 @@ test('カーソル位置: 絵文字や日本語も1文字と数える', () => {
 });
 
 test('選択: 文字数は改行を数えず、行数は最後の改行だけの行を数えない', () => {
-  assert.deepStrictEqual(L.selectionInfo(''), { chars: 0, lines: 0 });
-  assert.deepStrictEqual(L.selectionInfo('abc'), { chars: 3, lines: 1 });
-  assert.deepStrictEqual(L.selectionInfo('ab\ncd'), { chars: 4, lines: 2 });
-  assert.deepStrictEqual(L.selectionInfo('ab\ncd\n'), { chars: 4, lines: 2 });
-  assert.deepStrictEqual(L.selectionInfo('\n'), { chars: 0, lines: 2 });
-  assert.deepStrictEqual(L.selectionInfo('😀日本\n語'), { chars: 4, lines: 2 });
+  assert.deepStrictEqual(L.selectionInfo(''), { chars: 0, words: 0, lines: 0 });
+  assert.deepStrictEqual(L.selectionInfo('abc'), { chars: 3, words: 1, lines: 1 });
+  assert.deepStrictEqual(L.selectionInfo('ab\ncd'), { chars: 4, words: 2, lines: 2 });
+  assert.deepStrictEqual(L.selectionInfo('ab\ncd\n'), { chars: 4, words: 2, lines: 2 });
+  assert.deepStrictEqual(L.selectionInfo('\n'), { chars: 0, words: 0, lines: 2 });
+  assert.deepStrictEqual(L.selectionInfo('😀日本\n語'), { chars: 4, words: 2, lines: 2 });
+});
+
+test('選択の単語数: メモ全体(プロパティ)と同じ数え方', () => {
+  for (const s of ['Hello, world! foo-bar x=1', 'こんにちは、世界。\n日本語 の 文', 'a\tb  c\n\nd'])
+    assert.strictEqual(L.selectionInfo(s).words, L.textStats(s).words);
+});
+
+test('ステータスバー: 単語数は、選んでいるときは選択の欄に、選んでいないときは全体の欄に出す', () => {
+  const fs = require('fs'), path = require('path');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app.js'), 'utf8').replace(/\r\n/g, '\n');
+  // 選んでいるときは、全体の欄には単語数を出さない(選択の欄だけ)
+  assert.match(app, /const words = caret\.some\(p => p\.cls === 'st-sel'\) \? null : st\.words;/);
+  assert.match(app, /T\('status', \{ chars: st\.chars, words: words,/);
+  assert.match(app, /T\('statusAt', \{ k: [^}]*words: words,/);
+  const I = require('../renderer/i18n.js');
+  const p = { k: 3, chars: 1234, words: 210, lines: 56, versions: 78 };
+  assert.strictEqual(I.t('ja', 'status', p), '全体: 1,234文字・210語・56行・78版');
+  assert.strictEqual(I.t('ja', 'statusAt', p), '第3版の全体: 1,234文字・210語・56行');
+  assert.strictEqual(I.t('ja', 'selChars', { chars: 5, words: 2 }), '選択: 5文字・2語');
+  assert.strictEqual(I.t('ja', 'selCharsLines', { chars: 5, words: 2, lines: 2 }), '選択: 5文字・2語・2行');
+  assert.match(I.t('en', 'status', p), /^Total: 1,234 characters, 210 words, 56 lines, 78 versions$/);
+  assert.match(I.t('en', 'selChars', { chars: 1, words: 1 }), /^Selected: 1 character, 1 word$/);
+  const q = { k: 3, chars: 1234, words: null, lines: 56, versions: 78 };
+  assert.strictEqual(I.t('ja', 'status', q), '全体: 1,234文字・56行・78版');
+  assert.strictEqual(I.t('ja', 'statusAt', q), '第3版の全体: 1,234文字・56行');
+  assert.strictEqual(I.t('en', 'status', q), 'Total: 1,234 characters, 56 lines, 78 versions');
+  assert.strictEqual(I.t('en', 'statusAt', q), 'Total at version 3: 1,234 characters, 56 lines');
 });
 
 test('履歴の変更位置: 追加は追加し終えた位置、削除は削除した位置(カーソル位置と同じ数え方)', () => {

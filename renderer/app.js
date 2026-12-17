@@ -288,11 +288,14 @@
     const hist = S.mode === 'history' && S.histText != null;
     const text = hist ? S.histText : n.text;
     const st = textStats(text);   // 文字数は改行を含まない。行数は空のメモでも1行
+    const caret = caretParts();
+    // 単語数は、選んでいるときは選択の欄だけに出す(両方に出すと、既定の幅でも全体の欄が切れるため)
+    const words = caret.some(p => p.cls === 'st-sel') ? null : st.words;
     const total = hist
-      ? { cls: 'st-total', text: T('statusAt', { k: baseOf(n) + S.rev, chars: st.chars, lines: st.lines }), title: T('statusAtTitle') }
-      : { cls: 'st-total', text: T('status', { chars: st.chars, lines: st.lines, versions: baseOf(n) + n.ops.length }), title: T('statusTitle') };
+      ? { cls: 'st-total', text: T('statusAt', { k: baseOf(n) + S.rev, chars: st.chars, words: words, lines: st.lines }), title: T('statusAtTitle') }
+      : { cls: 'st-total', text: T('status', { chars: st.chars, words: words, lines: st.lines, versions: baseOf(n) + n.ops.length }), title: T('statusTitle') };
     // カーソル・選択・全体を、見出し付きの別々のまとまりにして区切り線で分ける
-    const parts = caretParts().concat(total);
+    const parts = caret.concat(total);
     const box = $('stLeft');
     box.textContent = '';
     for (const p of parts) { const sp = document.createElement('span'); sp.className = p.cls; sp.textContent = p.text; sp.title = p.title; box.appendChild(sp); }
