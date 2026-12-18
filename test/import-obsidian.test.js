@@ -117,6 +117,13 @@ test('Obsidian の保管庫の取り込み: 出力フォルダは空か無いフ
     fs.writeFileSync(path.join(out, 'x.md'), 'x');
     assert.throws(() => importObsidian(v, out), /出力フォルダが空ではありません/);
     assert.throws(() => importObsidian(v, path.join(v, 'out')), /保管庫の外/);
+    // リンク(Windows はジャンクション)を通った、まだ無い出力フォルダも保管庫の中と分かる
+    // (macOS の一時フォルダ /var → /private/var で見逃していた)
+    const link = path.join(root, 'link');
+    fs.symlinkSync(root, link, 'junction');
+    assert.throws(() => importObsidian(v, path.join(link, 'vault', 'out', 'deep')), /保管庫の外/);
+    assert.throws(() => importObsidian(path.join(link, 'vault'), path.join(v, 'out')), /保管庫の外/);
+    fs.unlinkSync(link);
     assert.throws(() => importObsidian(path.join(root, 'nothing'), path.join(root, 'o')), /保管庫のフォルダが見つかりません/);
     assert.throws(() => importObsidian(v, path.join(root, 'o'), { folders: 'x' }), /tag・folder・none/);
     fs.mkdirSync(path.join(v, 'A, B #1'));

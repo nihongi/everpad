@@ -37,6 +37,18 @@ function inside(child, parent) {
   const rel = path.relative(parent, child);
   return !rel || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
+/* まだ無いフォルダも含めて、実際の場所にする(あるところまで上がって realpath し、無い部分を足す)。
+   macOS の /var → /private/var や Windows のジャンクションを通ったパスでも、保管庫の中かを正しく比べるため */
+function realish(p) {
+  const rest = [];
+  for (let cur = p; ;) {
+    try { return path.join(fs.realpathSync(cur), ...rest.reverse()); } catch (e) { /* まだ無い */ }
+    const up = path.dirname(cur);
+    if (up === cur) return p;
+    rest.push(path.basename(cur));
+    cur = up;
+  }
+}
 
 /* 保管庫の中のファイル(. で始まるフォルダ・exclude のフォルダ・シンボリックリンクは見ない)。保管庫からの相対パス(/ 区切り)の並び */
 function walk(vault, exclude) {
@@ -66,8 +78,7 @@ function importObsidian(vaultDir, outDir, opts) {
   try { vault = fs.realpathSync(vaultDir); } catch (e) { throw new Error('保管庫のフォルダが見つかりません: ' + vaultDir); }
   if (!fs.statSync(vault).isDirectory()) throw new Error('保管庫のフォルダではありません: ' + vaultDir);
   const out = path.resolve(outDir);
-  let outReal = out;
-  try { outReal = fs.realpathSync(out); } catch (e) { /* まだ無い */ }
+  const outReal = realish(out);
   if (inside(outReal, vault) || inside(vault, outReal)) throw new Error('出力フォルダは、保管庫の外の別のフォルダにしてください: ' + outDir);
   if (fs.existsSync(out) && fs.readdirSync(out).length) throw new Error('出力フォルダが空ではありません(今あるメモを上書きしないため、空のフォルダか、まだ無いフォルダを指定してください): ' + outDir);
   const exclude = new Set((opts.exclude || []).map(x => slash(String(x)).replace(/^\/+|\/+$/g, '').toLowerCase()).filter(Boolean));
