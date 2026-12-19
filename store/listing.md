@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に、言語ごとに貼り付けます。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.56.0(「この版の新機能」は、この版の内容です。Store の更新を見送った版があるときは、次の更新の「この版の新機能」に、この版より後の変更をまとめて書きます)
+Store に出ている版: 0.57.1(「この版の新機能」は、この版の内容です。Store の更新を見送った版があるときは、次の更新の「この版の新機能」に、この版より後の変更をまとめて書きます)
 
 ---
 
@@ -67,12 +67,10 @@ EverPad はオープンソース(MIT ライセンス)です。ソースコード
 
 ### この版の新機能(1,500 文字まで)
 
-・「ファイル」→「エクスポート」→「Markdown…」で、メモを GitHub などほかのソフトで使える Markdown のファイルに保存できるようになりました。画像と添付ファイルも、選んだものを別のファイルとして一緒に書き出せます。入れるフォルダも選べます。
-・書き出すときに、段落の中の改行、結合したセルのある表、行列などの数式を、GitHub などで見やすい書き方に変えられます。書いたままにすることもできます。元のメモは変わりません。
-・表のセルの中に <ul> や <ol> で書いた箇条書きを、Word・PowerPoint・AsciiDoc・LaTeX に、1項目ずつ改行して書き出すようにしました。
-・プレビューで検索のバーを閉じても、見ていた所が動かないようにしました。
-・ヘルプと数式エディタに、$\mathrm{CO_2}$ のような、GitHub と同じ化学式の書き方を足しました。
-・0.54 以前に作った保存先を初めて開くときに、メモの一覧が出るまでの時間を短くしました。
+・「ファイル」→「エクスポート」→「Markdown…」で、書き方を「書いたまま」「GitHub 向け」「Obsidian 向け」から選べるようにしました。「Obsidian 向け」は、数式、結合したセルのある表、絵文字を、Obsidian で見やすい書き方にします。
+・Obsidian の保管庫の中の Markdown のファイルをインポートすると、Obsidian だけの書き方を自動で直します。埋め込んだ画像やファイルは添付に、メモどうしのリンクは EverPad のリンクに、コールアウトは注意書きにします。「設定」→「インポート」で、本文の #タグ をタグにすることもできます。
+・ステータスバーに単語数を出すようにしました。選んでいるときは、選んだ部分の単語数です。
+・プレビューで編集している表のセルを右クリックすると、切り取り・コピー・貼り付けなどのメニューが出るようにしました。
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
 
@@ -174,12 +172,10 @@ EverPad is open source (MIT License). The source code is at https://github.com/n
 
 ### What's new in this version (up to 1,500 characters)
 
-• File > Export > Markdown… saves a note as a Markdown file for GitHub and other apps. The images and attachments you choose are saved with it as separate files, in a folder you can also choose.
-• When exporting, line breaks inside paragraphs, tables with merged cells, and formulas such as matrices can be rewritten so that they look right on GitHub and in other apps. You can also keep the text as written. The note itself does not change.
-• Bulleted and numbered lists written with <ul> or <ol> in a table cell are now exported to Word, PowerPoint, AsciiDoc and LaTeX with one item per line.
-• Closing the find bar no longer moves the text you were looking at in the preview.
-• The help and the formula editor now also show the way chemical formulas are written on GitHub, such as $\mathrm{CO_2}$.
-• The note list appears faster the first time you open a data folder made with version 0.54 or earlier.
+• File > Export > Markdown… now lets you choose the syntax: As written, For GitHub or For Obsidian. For Obsidian writes formulas, tables with merged cells and emoji so that they look right in Obsidian.
+• When you import Markdown files from an Obsidian vault, Obsidian-only syntax is converted automatically: embedded images and files become attachments, links between notes become EverPad links, and callouts become alerts. In Settings > Import, you can also turn #tags in the text into tags.
+• The status bar now shows the number of words, for the selection while text is selected.
+• Right-clicking a table cell that you are editing in the preview now shows Cut, Copy, Paste and similar commands.
 
 ### Product features (up to 20, up to 200 characters each)
 
