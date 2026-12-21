@@ -12,13 +12,13 @@ function buildTemplate(params, opts) {
   if (params.isEditable) {
     // 本文(テキストエリア)では、装飾(太字など)と行の書式(引用など)も、サブメニューにせずに並べる。
     // 装飾は文字を選んでいるときだけ使える(選んでいなければグレー。項目の位置は変えない)
-    // 表のセルの編集欄(opts.cell)もテキストエリアだが、本文の扱いにはしない(装飾・書式・図・フロントマターは出さない)
-    const body = params.formControlType === 'text-area' && opts && opts.onFormat && !opts.cell;
-    const fmt = body
-      ? [{ type: 'separator' }].concat(
-          inlineItems(T, opts.onFormat, platform, opts.keys).map(x => Object.assign(x, { enabled: !!params.selectionText })),
-          [{ type: 'separator' }], formatItems(T, opts.onFormat, platform, opts.keys))
+    // 表のセルの編集欄(opts.cell)もテキストエリアだが、出すのは装飾だけ(セルの中は1行なので、行の書式・図・フロントマターは出さない)
+    const area = params.formControlType === 'text-area' && opts && opts.onFormat;
+    const body = area && !opts.cell;
+    const fmt = area
+      ? [{ type: 'separator' }].concat(inlineItems(T, opts.onFormat, platform, opts.keys).map(x => Object.assign(x, { enabled: !!params.selectionText })))
       : [];
+    if (body) fmt.push({ type: 'separator' }, ...formatItems(T, opts.onFormat, platform, opts.keys));
     // 「数式を挿入…」(カーソルが数式の中なら「数式を編集…」)と「表」は、画面側が右クリックの前に知らせたときだけ。
     // 本文のほか、プレビューで編集している表のセル(セルの中で改行できるテキストエリア。opts.cell)にも出す
     const extra = body || ((params.formControlType === 'text-area' || params.formControlType === 'input-text') && opts && opts.cell);

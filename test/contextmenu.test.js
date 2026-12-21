@@ -67,16 +67,37 @@ test('右クリック: プレビューで編集している表のセルにも「
   assert.ok(cell.find(x => x.label === '表').submenu.some(x => x.label && /行/.test(x.label)));
   // カーソルが数式の中なら「数式を編集…」
   assert.ok(labels(buildTemplate(p, { onFormat, onMath, onTable, table: st, cell: true, inMath: true })).includes('数式を編集…'));
-  // セルの編集欄はテキストエリア(セルの中で改行できる)。貼り付けなどに「テキストとして貼り付け」「数式を挿入…」「表」を足し、本文の装飾・書式・図は出さない
+  // セルの編集欄はテキストエリア(セルの中で改行できる)。貼り付けなどに「テキストとして貼り付け」装飾・「数式を挿入…」・「表」を足し、行の書式・図・フロントマターは出さない
   const ta = Object.assign({}, p, { formControlType: 'text-area' });
   const cellTa = buildTemplate(ta, { onFormat, onMath, onTable, onDiagram: () => {}, onFrontMatter: () => {}, onPastePlain: () => {}, table: st, cell: true, platform: 'win32' });
-  assert.deepStrictEqual(labels(cellTa), ['元に戻す', 'やり直し', '切り取り', 'コピー', '貼り付け', 'テキストとして貼り付け', '削除', 'すべて選択', '数式を挿入…', '表']);
+  assert.deepStrictEqual(labels(cellTa), ['元に戻す', 'やり直し', '切り取り', 'コピー', '貼り付け', 'テキストとして貼り付け', '削除', 'すべて選択', '太字', '斜体', '取り消し線', 'コード', '数式を挿入…', '表']);
   assert.strictEqual(cellTa.find(x => x.label === '貼り付け').role, 'paste');
+  // 装飾は、文字を選んでいるときだけ押せる
+  const deco = t => t.filter(x => ['太字', '斜体', '取り消し線', 'コード'].includes(x.label));
+  assert.ok(deco(cellTa).every(x => x.enabled === false));
+  const got = [];
+  const cellSel = buildTemplate(Object.assign({}, ta, { selectionText: 'あ' }), { onFormat: k => got.push(k), onMath, onTable, table: st, cell: true, platform: 'win32' });
+  assert.ok(deco(cellSel).every(x => x.enabled === true));
+  deco(cellSel).forEach(x => x.click());
+  assert.deepStrictEqual(got, ['bold', 'italic', 'strike', 'icode']);
   // セルでない1行の入力欄(検索欄など)には出さない
   assert.deepStrictEqual(labels(buildTemplate(p, { onFormat, onMath, onTable, table: st })), ['元に戻す', 'やり直し', '切り取り', 'コピー', '貼り付け', '削除', 'すべて選択']);
   // プレビューで編集しているかたまり(テキストエリア)は、本文と同じ並びに「数式を挿入…」と「表」
   const blk = buildTemplate(Object.assign({}, p, { formControlType: 'text-area' }), { onFormat, onMath, onTable, table: { inTable: false, head: false, cols: 2, align: '' } });
   assert.deepStrictEqual(labels(blk).slice(-2), ['数式を挿入…', '表']);
+});
+test('表のセルの装飾: 改行のあるセルは行ごとに付き、もう一度で外れる。セルの編集中は装飾だけを使える', () => {
+  const L = require('../renderer/core.js');
+  const note = '| 品目 | 数 |\n|---|---|\n| りんご<br>みかん | 12 |';
+  const v = L.cellLines(L.tableCell(note, 2, 0));
+  const put = (s, r) => s.slice(0, r.from) + r.insert + s.slice(r.to);
+  for (const [kind, m] of [['bold', '**'], ['italic', '*'], ['strike', '~~'], ['icode', '`']]) {
+    const r = L.inlineFormat(v, 0, v.length, kind), nv = put(v, r);
+    assert.strictEqual(L.tableEdit(note, 2, 0, 'cell', nv).text.split('\n')[2], '| ' + m + 'りんご' + m + '<br>' + m + 'みかん' + m + ' | 12 |');
+    assert.strictEqual(put(nv, L.inlineFormat(nv, r.selStart, r.selEnd, kind)), v);
+  }
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'app.js'), 'utf8');
+  assert.match(src, /const blk = S\.mode === 'preview' && \(pe\.kind === 'block' \|\| \(pe\.kind === 'cell' && deco\)\);/);
 });
 test('右クリック: 編集しているセル(テキストエリア)では、表の操作のメニューを出さず、貼り付けなどのメニューにする', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'app.js'), 'utf8').replace(/\r\n/g, '\n');

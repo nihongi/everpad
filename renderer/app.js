@@ -736,7 +736,7 @@
     // 行番号が出るのは、編集画面と、編集から入った履歴の表示(変更箇所の表示)だけ
     const lines = S.mode === 'edit' || (S.mode === 'history' && S.hbase === 'edit');
     $('lnBtn').disabled = !lines;   // 右下の「行番号」ボタンも、メニューと同じく行番号が出る表示でだけ押せる
-    api.setUiState({ edit: S.mode === 'edit', fmt: S.mode === 'edit' || pe.kind === 'block', lines: lines, back: back, hist: S.mode === 'history', base: S.hbase, ro: isRO(cur()), noteRo: !!(cur() && cur().ro), bm: !!(S.bmReady && S.active && BmTree.hasNote(S.bm, S.active)), sort: listSort.key, sortRev: listSort.rev });
+    api.setUiState({ edit: S.mode === 'edit', fmt: S.mode === 'edit' || pe.kind === 'block', deco: S.mode === 'edit' || pe.kind === 'block' || pe.kind === 'cell', lines: lines, back: back, hist: S.mode === 'history', base: S.hbase, ro: isRO(cur()), noteRo: !!(cur() && cur().ro), bm: !!(S.bmReady && S.active && BmTree.hasNote(S.bm, S.active)), sort: listSort.key, sortRev: listSort.rev });
   }
   /* ---------- 「編集」と「プレビュー」を切り替えたときの位置合わせ ----------
      切り替える前の表示で基準の場所(元の文の行と、画面の上からの高さ)を決め、切り替えたあとの表示で、その行を同じ高さに出して一瞬光らせる。
@@ -2144,13 +2144,14 @@
      選んだ文字を太字・斜体・取り消し線・コードにする(複数行なら行ごと。core.js の inlineFormat)。
      1回の編集として履歴に残り、Ctrl+Z で戻せる。編集画面でだけ使える */
   function applyFormat(kind) {
-    // プレビューでかたまりを編集している間は、その編集欄に対して行う
-    const blk = S.mode === 'preview' && pe.kind === 'block';
+    const deco = ['bold', 'italic', 'strike', 'icode'].indexOf(kind) >= 0;
+    // プレビューでかたまりを編集している間は、その編集欄に対して行う。表のセルの編集欄では装飾だけ(セルの中は1行なので、引用や箇条書きにはならない)
+    const blk = S.mode === 'preview' && (pe.kind === 'block' || (pe.kind === 'cell' && deco));
     if ((S.mode !== 'edit' && !blk) || !$('modal').hidden) return;
     const ed = blk ? pe.box : $('editor');
     const r = kind === 'indent' || kind === 'outdent'
       ? indentEdit(ed.value, ed.selectionStart, ed.selectionEnd, EDIT.indentWidth, kind === 'outdent')
-      : ['bold', 'italic', 'strike', 'icode'].indexOf(kind) >= 0 ? inlineFormat(ed.value, ed.selectionStart, ed.selectionEnd, kind)
+      : deco ? inlineFormat(ed.value, ed.selectionStart, ed.selectionEnd, kind)
         : formatLines(ed.value, ed.selectionStart, ed.selectionEnd, kind);
     if (!r) return;
     if (ed.value.slice(r.from, r.to) !== r.insert) { if (blk) peReplace(r.from, r.to, r.insert); else frInsert(r.from, r.to, r.insert); }

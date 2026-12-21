@@ -824,17 +824,18 @@ ipcMain.handle('history:prune', async (e, id, k, n, title) => {
 
 /* ---------- 画面の状態に合わせて、実行できないメニューを押せなくする ----------
    edit: 「テキスト」表示か(リンクの挿入・添付は「テキスト」表示だけ。「検索と置換…」はどの表示でも使え、
-   プレビュー・履歴の表示・読み取り専用のメモでは検索だけのバーになる)、fmt: 書式を使えるか(「テキスト」表示と、プレビューでかたまりを編集している間)、lines: 行番号が出る表示か(プレビューでは出ない)、
+   プレビュー・履歴の表示・読み取り専用のメモでは検索だけのバーになる)、fmt: 行の書式(引用など)を使えるか(「テキスト」表示と、プレビューでかたまりを編集している間)、
+   deco: 装飾(太字など)を使えるか(fmt のときと、プレビューで表のセルを編集している間)、lines: 行番号が出る表示か(プレビューでは出ない)、
    back: 「前に見たメモに戻る」で戻れるメモがあるか、hist: 履歴の表示か(古い履歴の削除は履歴の表示だけ)、
    base: いま見ている表示(edit / preview。履歴の表示の中ではその元の表示。「表示」→「編集」「プレビュー」は、いま見ていないほうだけ押せる)、
    ro: 今のメモを変えられないか(メモの読み取り専用か、保存先を読み取り専用で開いている。書式・リンクの挿入・添付・古い履歴の削除を押せなくする)、
    noteRo: 今のメモ自体が読み取り専用か(「読み取り専用」のチェック)。押せない項目はキー操作も効かない。
    bm: 今のメモがブックマークに入っているか、sort / sortRev: 「全メモ」の一覧の並べ替え(SORT_KEYS のどれか)と逆順か */
 const SORT_KEYS = ['updated', 'created', 'name', 'len', 'versions'];
-let ui = { edit: true, fmt: true, lines: true, back: false, hist: false, base: 'edit', ro: false, noteRo: false, bm: false, sort: 'updated', sortRev: false };
+let ui = { edit: true, fmt: true, deco: true, lines: true, back: false, hist: false, base: 'edit', ro: false, noteRo: false, bm: false, sort: 'updated', sortRev: false };
 ipcMain.on('ui:state', (e, st) => {
   if (!fromOurWindow(e) || !st) return;
-  const next = { edit: !!st.edit, fmt: !!st.fmt, lines: !!st.lines, back: !!st.back, hist: !!st.hist, base: st.base === 'preview' ? 'preview' : 'edit', ro: !!st.ro, noteRo: !!st.noteRo, bm: !!st.bm, sort: SORT_KEYS.includes(st.sort) ? st.sort : 'updated', sortRev: !!st.sortRev };
+  const next = { edit: !!st.edit, fmt: !!st.fmt, deco: !!st.deco, lines: !!st.lines, back: !!st.back, hist: !!st.hist, base: st.base === 'preview' ? 'preview' : 'edit', ro: !!st.ro, noteRo: !!st.noteRo, bm: !!st.bm, sort: SORT_KEYS.includes(st.sort) ? st.sort : 'updated', sortRev: !!st.sortRev };
   if (Object.keys(next).every(k => next[k] === ui[k])) return;
   ui = next;
   buildMenu();
@@ -1729,7 +1730,8 @@ function buildMenu() {
         { type: 'separator' },
         { label: T('mAttach'), accelerator: A('attach'), enabled: !ui.hist && !ui.ro, click: () => send('attach') },
         { id: 'replace', label: T('mReplace'), accelerator: A('replace'), click: () => send('replace') },
-        { label: T('mFormat'), enabled: ui.fmt && !ui.ro, submenu: inlineItems(T, kind => send('fmt:' + kind), process.platform, KM).concat([{ type: 'separator' }], formatItems(T, kind => send('fmt:' + kind), process.platform, KM)).map(x => Object.assign(x, { enabled: ui.fmt && !ui.ro })) },
+        { label: T('mFormat'), enabled: ui.deco && !ui.ro, submenu: inlineItems(T, kind => send('fmt:' + kind), process.platform, KM).map(x => Object.assign(x, { enabled: ui.deco && !ui.ro }))
+          .concat([{ type: 'separator' }], formatItems(T, kind => send('fmt:' + kind), process.platform, KM).map(x => Object.assign(x, { enabled: ui.fmt && !ui.ro }))) },
         { label: T('mInsertLink'), accelerator: A('link'), enabled: ui.edit && !ui.ro, click: () => send('link') },
         { label: T('mInsertMath'), accelerator: A('math'), enabled: !ui.hist && !ui.ro, click: () => send('math') },
         { label: T('mInsertDiagram'), accelerator: A('diagram'), enabled: !ui.hist && !ui.ro, click: () => send('diagram') },

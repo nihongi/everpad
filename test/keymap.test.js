@@ -141,7 +141,10 @@ test('つなぎ込み: メニューのキーは keymap.js から付け、表示�
   assert.match(read('contextmenu.js'), /\['tbl:' \+ id\]/);
   assert.match(menu, /T\('mModeEdit'\), accelerator: A\('mode:edit'\), enabled: ui\.base !== 'edit'/);
   assert.match(menu, /T\('mModePreview'\), accelerator: A\('mode:preview'\), enabled: ui\.base !== 'preview'/);
-  assert.match(app, /api\.setUiState\(\{ edit: S\.mode === 'edit', fmt: S\.mode === 'edit' \|\| pe\.kind === 'block', lines: lines, back: back, hist: S\.mode === 'history', base: S\.hbase, ro: isRO\(cur\(\)\), noteRo: !!\(cur\(\) && cur\(\)\.ro\), bm: !!\(S\.bmReady && S\.active && BmTree\.hasNote\(S\.bm, S\.active\)\), sort: listSort\.key, sortRev: listSort\.rev \}\)/);
+  assert.match(app, /api\.setUiState\(\{ edit: S\.mode === 'edit', fmt: S\.mode === 'edit' \|\| pe\.kind === 'block', deco: S\.mode === 'edit' \|\| pe\.kind === 'block' \|\| pe\.kind === 'cell', lines: lines, back: back, hist: S\.mode === 'history', base: S\.hbase, ro: isRO\(cur\(\)\), noteRo: !!\(cur\(\) && cur\(\)\.ro\), bm: !!\(S\.bmReady && S\.active && BmTree\.hasNote\(S\.bm, S\.active\)\), sort: listSort\.key, sortRev: listSort\.rev \}\)/);
+  // 「書式」: 装飾(太字など)は表のセルの編集中も、行の書式(引用など)はそのときは押せない
+  assert.match(menu, /T\('mFormat'\), enabled: ui\.deco && !ui\.ro, submenu: inlineItems\([^\n]*enabled: ui\.deco && !ui\.ro \}\)\)\r?\n\s*\.concat\([^\n]*formatItems\([^\n]*enabled: ui\.fmt && !ui\.ro \}\)\)\)/);
+  assert.match(main, /deco: !!st\.deco/);
   // 「検索と置換…」はどの表示でも押せる(プレビュー・履歴の表示・読み取り専用のメモでは、検索だけ)
   assert.match(menu, /T\('mReplace'\), accelerator: A\('replace'\), click:/);
   // 割り当て中は、押したキーを main.js が読む
