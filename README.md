@@ -199,6 +199,7 @@ On macOS, Ctrl becomes ⌘, and some keys are different (see "macOS and Linux (u
 - The order is shown above the list (for example "Sorted by name (reversed)"); click it to change the order. Sorted by date created, the list shows when each note was created; sorted by characters, it shows the number of characters instead of the number of versions.
 - Search results follow the same order. The note that opens at startup or after you delete the open note is still chosen by last modified time.
 - The order is remembered on each computer.
+- When a title is too long for the side panel, hover over the note to see the whole title. The same works for search results, bookmarks, the notes listed in Insert Link to Note…, and the title above the text (up to 300 characters).
 
 **Bookmarks**
 
@@ -924,6 +925,7 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
 - 一覧の上に今の並び(「並べ順: 名前(逆順)」など)が出ます。押すと並べ替えを変えられます。作成日時で並べているときは作成日時を、文字数で並べているときは版数の代わりに文字数を出します。
 - 検索の結果も同じ並びです。起動したときと、開いているメモを削除したときに開くメモは、今までどおり更新日時で決めます。
 - 並べ替えは、パソコンごとに覚えます。
+- 題名が長くてサイドパネルに収まらないときは、メモにマウスを重ねると、題名の全体が出ます。検索の結果、ブックマーク、「メモへのリンクを挿入…」の一覧、本文の上の題名でも同じです(300文字まで)。
 
 **ブックマーク**
 

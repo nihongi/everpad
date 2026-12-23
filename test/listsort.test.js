@@ -125,3 +125,23 @@ test('並べ替え: 文言(日本語と英語)', () => {
   assert.strictEqual(I18N.t('ja', 'lenChars', { n: 12345 }), '12,345文字');
   assert.strictEqual(I18N.t('en', 'lenChars', { n: 1 }), '1 character');
 });
+
+test('長い題名: titleOf は先頭の60文字、titleLong は全体(フロントマターの title も)', () => {
+  const core = require('../renderer/core.js');
+  const long = 'あ'.repeat(90);
+  assert.strictEqual(core.TITLE_MAX, 60);
+  for (const text of ['# **' + long + '**' + NL + '本文', ['---', 'title: ' + long, '---', '本文'].join(NL)]) {
+    assert.strictEqual(core.titleLong(text), long);
+    assert.strictEqual(core.titleOf(text), 'あ'.repeat(60));
+  }
+  assert.strictEqual(core.titleLong('短い題名'), core.titleOf('短い題名'));
+  assert.strictEqual(core.titleLong(''), '');
+});
+
+test('長い題名: 一覧・検索の結果・ブックマーク・リンクの一覧・本文の上の題名で、マウスを重ねると全体を出す', () => {
+  const app = read('renderer/app.js');
+  assert.ok(app.includes("const TIP_SEL = '#noteList .note, #results .hit, .bm-tree .bm-row, .linkpick .link-row, #docTitle';"));
+  assert.ok(app.includes("const TIP_LABEL = { note: '.nt', hit: '.ht', 'bm-row': '.bm-nm', 'link-row': '.lt' };"));
+  assert.ok(app.includes('if (it.n) row.dataset.id = it.n;'));
+  assert.ok(app.includes("el('button', 'link-row'); b.type = 'button'; b.dataset.id = n.id;"));
+});

@@ -280,7 +280,7 @@
     lab.insertAdjacentHTML('beforeend', SORT_TW_SVG);
     if (typeof bmSync === 'function') bmSync();   // ブックマークの題名・開いているメモ・★ も合わせる
   }
-  function updateTitle() { retitleRecent(cur()); const t = shownTitle(titleOf(cur().text)); $('docTitle').textContent = t; document.title = t + ' - EverPad'; }
+  function updateTitle() { retitleRecent(cur()); const t = shownTitle(titleOf(cur().text)), h = $('docTitle'); if (h.textContent !== t) { h.textContent = t; h.removeAttribute('title'); } document.title = t + ' - EverPad'; }
   function updateStatus() {
     const n = cur();
     if (!n) return;
@@ -2415,6 +2415,34 @@
     box.hidden = !text;
   });
   document.addEventListener('scroll', () => { $('linkStatus').hidden = true; }, true);
+  /* ---------- 長い題名 ----------
+     題名が「…」で切れている行(メモの一覧・検索の結果・ブックマーク・メモへのリンクの一覧)と、本文の上の題名にマウスを重ねると、題名の全体を出す。
+     一覧の題名は先頭の60文字(TITLE_MAX)なので、それより長いかもしれないときは本文から読む */
+  const TIP_LABEL = { note: '.nt', hit: '.ht', 'bm-row': '.bm-nm', 'link-row': '.lt' };
+  const TIP_SEL = '#noteList .note, #results .hit, .bm-tree .bm-row, .linkpick .link-row, #docTitle';
+  const TIP_MAX = 300;   // 1行目が長い文章のメモでも、吹き出しが大きくなりすぎないように
+  async function longTitle(n) {
+    if (n.loaded) return titleLong(n.text);
+    if (n.title.length < TITLE_MAX) return n.title;
+    try { const r = await api.readTexts([n.id]); return r && r[n.id] != null ? titleLong(r[n.id]) : n.title; } catch (err) { return n.title; }
+  }
+  document.addEventListener('mouseover', async e => {
+    const row = e.target.closest && e.target.closest(TIP_SEL);
+    if (!row || row.contains(e.relatedTarget)) return;
+    const id = row.id === 'docTitle' ? S.active : row.dataset.id, n = S.notes.find(x => x.id === id);
+    if (!n) return;
+    const cls = Object.keys(TIP_LABEL).find(c => row.classList.contains(c)), label = cls ? row.querySelector(TIP_LABEL[cls]) : row;
+    if (!label) return;
+    const cut = label.scrollWidth > label.clientWidth, head = n.loaded ? titleOf(n.text) : n.title;
+    const show = full => {
+      if (cut || full !== head || cls === 'bm-row') row.title = shownTitle(full.length > TIP_MAX ? full.slice(0, TIP_MAX) + '…' : full);
+      else row.removeAttribute('title');
+    };
+    show(head);
+    if (head.length < TITLE_MAX) return;
+    const full = await longTitle(n);
+    if (row.isConnected && row.matches(':hover')) show(full);
+  });
   // EverPad では開けないリンク(相対パスなど): クリックしたら行き先を知らせる
   document.addEventListener('click', e => {
     const t = e.target.closest && e.target.closest('#preview .link-other, #hvBody .link-other');
@@ -4922,6 +4950,7 @@
         }
         row.querySelector('.bm-nm').textContent = name;
         row.title = name;
+        if (it.n) row.dataset.id = it.n;   // 長い題名の全体を出すのに使う
         li.appendChild(row);
         if (open && it.items.length) {
           const g = document.createElement('ul');
@@ -5315,7 +5344,7 @@
       ul.textContent = '';
       if (!shown.length) { ul.appendChild(el('li', 'none', T('linkNoMatch'))); return; }
       shown.forEach((n, i) => {
-        const li = el('li'), b = el('button'); b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(i === at));
+        const li = el('li'), b = el('button', 'link-row'); b.type = 'button'; b.dataset.id = n.id; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(i === at));
         b.append(el('span', 'lt', shownTitle(n.title)), el('span', 'lm', fmtShort(n.t) + T('sep') + T('versions', { n: n.n })));
         b.addEventListener('click', () => choose(n));
         li.appendChild(b); ul.appendChild(li);

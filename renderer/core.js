@@ -922,14 +922,16 @@ function plainLine(s, keepLead) {
   return emojiText(s).replace(/\u0001(\d+)\u0001/g, (_, i) => kept[+i]).trim();
 }
 /* 題名: フロントマターに title があればそれ(装飾の記号は外す。先頭の # や - は題名の文字のまま)。
-   無ければ、フロントマターより後ろの、最初の文字のある行 */
-const titleOf = text => {
+   無ければ、フロントマターより後ろの、最初の文字のある行。titleOf は一覧や窓の題名に使う先頭の60文字、titleLong は全体 */
+const titleLong = text => {
   const fm = frontMatter(text);
   const ft = fm ? fmTitle(fm) : '';
-  if (ft) return ft.slice(0, 60);
-  for (const ln of (fm ? text.slice(fm.next) : text).split('\n')) { const t = plainLine(ln); if (t) return t.slice(0, 60); }
+  if (ft) return ft;
+  for (const ln of (fm ? text.slice(fm.next) : text).split('\n')) { const t = plainLine(ln); if (t) return t; }
   return '';
 };
+const TITLE_MAX = 60;
+const titleOf = text => titleLong(text).slice(0, TITLE_MAX);
 
 /* ---------- フロントマター(メモの先頭の、--- で囲んだ YAML) ----------
    Obsidian・Jekyll・Hugo・Pandoc などと同じ書き方。1行目がちょうど --- で、閉じの ---(か ...)までの行が、すべて
@@ -2548,5 +2550,5 @@ function diagramInsert(text, after, src) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { emojiText, inlineDollars, mathBlock, splitRaw, isDelim, FENCE_OPEN, FENCE_OPEN_RE, fenceCloses, htmlBlockStart, listCont, footnoteDefs, BLOCK_START_RE, ESCAPE_RE, HTML_TOKEN_RE, NOTE_LINK_RE, obsNoteLinks, tableCaption, tableGrid, tableAnchor, tableSpan, tableNav, splitRow, diagramNorm, diagramFence, diagramBlock, diagramLines, diagramReplace, diagramInsert, inlineMathSpans, blockRanges, mathBlockParts, mathAt, mathInBlock, mathInline, mathInsert, mathReplace, emptyBraceAt, blockInsert, tableRowParse, tableRowBuild, tableAt, tableCell, tableEdit, tableInsert, tableInsertAfter, tableCaret, tableCellPos, caretFromRendered, cellEscape, cellLines, chunkLines, historyCounter, joinPieces, pieceSpans, emojiSuggest, emojiQueryAt, setMdLang, newlineEdit, indentEdit, tabEdit, inFenceAt, changeEnd, macKeys, esc, applyOp, ChunkText, makeOp, textAt, inline, md, slidesOn, lineToY, yToLine, anchorAt, escRe, matchRanges, markPieces, diffLines, snippetOf, searchLatest, searchHistory, cursorInfo, selectionInfo, textStats, formatLines, inlineFormat, noteLinkAt, linkText, pushRecent, SEARCH_HIST_MAX, pushSearch, searchSuggest, headingSlug, titleOf, frontMatter, frontMatterLines, frontMatterInsert, tagsOf, fmScalar, fmItems, fmText, docMeta, titleBlockHtml, docOpts, pageSizeCss, tocHtml, tagKey, tagHit, hasTags, parseQuery, tagFilter, hasTagQuery, tagTypingAt, tagSuggest, tagToken, fmKeySpans, searchRanges, isImageName, attachName, attachMarkup, attachRefs, removeAttachRefs, buildRe, expandRepl, findAll, findFrom, replaceAllText };
+  module.exports = { emojiText, inlineDollars, mathBlock, splitRaw, isDelim, FENCE_OPEN, FENCE_OPEN_RE, fenceCloses, htmlBlockStart, listCont, footnoteDefs, BLOCK_START_RE, ESCAPE_RE, HTML_TOKEN_RE, NOTE_LINK_RE, obsNoteLinks, tableCaption, tableGrid, tableAnchor, tableSpan, tableNav, splitRow, diagramNorm, diagramFence, diagramBlock, diagramLines, diagramReplace, diagramInsert, inlineMathSpans, blockRanges, mathBlockParts, mathAt, mathInBlock, mathInline, mathInsert, mathReplace, emptyBraceAt, blockInsert, tableRowParse, tableRowBuild, tableAt, tableCell, tableEdit, tableInsert, tableInsertAfter, tableCaret, tableCellPos, caretFromRendered, cellEscape, cellLines, chunkLines, historyCounter, joinPieces, pieceSpans, emojiSuggest, emojiQueryAt, setMdLang, newlineEdit, indentEdit, tabEdit, inFenceAt, changeEnd, macKeys, esc, applyOp, ChunkText, makeOp, textAt, inline, md, slidesOn, lineToY, yToLine, anchorAt, escRe, matchRanges, markPieces, diffLines, snippetOf, searchLatest, searchHistory, cursorInfo, selectionInfo, textStats, formatLines, inlineFormat, noteLinkAt, linkText, pushRecent, SEARCH_HIST_MAX, pushSearch, searchSuggest, headingSlug, titleOf, titleLong, TITLE_MAX, frontMatter, frontMatterLines, frontMatterInsert, tagsOf, fmScalar, fmItems, fmText, docMeta, titleBlockHtml, docOpts, pageSizeCss, tocHtml, tagKey, tagHit, hasTags, parseQuery, tagFilter, hasTagQuery, tagTypingAt, tagSuggest, tagToken, fmKeySpans, searchRanges, isImageName, attachName, attachMarkup, attachRefs, removeAttachRefs, buildRe, expandRepl, findAll, findFrom, replaceAllText };
 }
