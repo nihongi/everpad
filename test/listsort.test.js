@@ -143,5 +143,8 @@ test('長い題名: 一覧・検索の結果・ブックマーク・リンクの
   assert.ok(app.includes("const TIP_SEL = '#noteList .note, #results .hit, .bm-tree .bm-row, .linkpick .link-row, #docTitle';"));
   assert.ok(app.includes("const TIP_LABEL = { note: '.nt', hit: '.ht', 'bm-row': '.bm-nm', 'link-row': '.lt' };"));
   assert.ok(app.includes('if (it.n) row.dataset.id = it.n;'));
+  // プロパティの題名も、60文字で切らずに出す(吹き出しと同じ300文字まで)
+  assert.ok(app.includes("row(T('propName'), clipTitle(titleLong(n.text)));"));
+  assert.ok(app.includes('row.title = clipTitle(full);'));
   assert.ok(app.includes("el('button', 'link-row'); b.type = 'button'; b.dataset.id = n.id;"));
 });

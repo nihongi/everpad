@@ -2421,6 +2421,7 @@
   const TIP_LABEL = { note: '.nt', hit: '.ht', 'bm-row': '.bm-nm', 'link-row': '.lt' };
   const TIP_SEL = '#noteList .note, #results .hit, .bm-tree .bm-row, .linkpick .link-row, #docTitle';
   const TIP_MAX = 300;   // 1行目が長い文章のメモでも、吹き出しが大きくなりすぎないように
+  const clipTitle = full => shownTitle(full.length > TIP_MAX ? full.slice(0, TIP_MAX) + '…' : full);   // 吹き出しと、プロパティの題名
   async function longTitle(n) {
     if (n.loaded) return titleLong(n.text);
     if (n.title.length < TITLE_MAX) return n.title;
@@ -2435,7 +2436,7 @@
     if (!label) return;
     const cut = label.scrollWidth > label.clientWidth, head = n.loaded ? titleOf(n.text) : n.title;
     const show = full => {
-      if (cut || full !== head || cls === 'bm-row') row.title = shownTitle(full.length > TIP_MAX ? full.slice(0, TIP_MAX) + '…' : full);
+      if (cut || full !== head || cls === 'bm-row') row.title = clipTitle(full);
       else row.removeAttribute('title');
     };
     show(head);
@@ -4714,7 +4715,7 @@
       return box;
     };
     const stats = textStats(n.text);
-    row(T('propName'), shownTitle(titleOf(n.text)));
+    row(T('propName'), clipTitle(titleLong(n.text)));   // 一覧の60文字で切らず、全体を出す
     row(T('propId'), el('span', 'path', n.id));
     row(T('propCreated'), fmtFull(n.c));
     row(T('propEdited'), fmtFull(n.ops.length ? n.ops[n.ops.length - 1].t : n.c));
