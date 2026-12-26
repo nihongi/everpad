@@ -24,9 +24,11 @@ const pageexport = require('./pageexport');
 const docexport = require('./docexport');
 const mdImages = require('./mdimages');
 const obsImport = require('./obsimport');
+const webImport = require('./webimport');
 const mdExport = require('./mdexport');
 // インポートした Markdown の画像で、メモができたら添付にするもの(合言葉 → [{ path, name, id }])。readTextFile が作り、import:images で使う
 const pendingImportImages = new Map();
+const pendingWebPages = new Map();
 const pptxexport = require('./pptxexport');
 const { officeClipPath } = require('./pasteclip');
 const isMac = process.platform === 'darwin';
@@ -492,15 +494,17 @@ ipcMain.handle('attach:clip', (e, noteId, url, name) => {
 });
 /* インポートした Markdown の画像を、できたメモの添付にする(readTextFile が預けた合言葉で。1回だけ使える)。
    本文には、読んだときの中身から決めた添付の名前を書いてあるので、そのあとで中身が変わった画像は入れない */
-ipcMain.handle('import:images', (e, token, noteId) => {
+ipcMain.handle('import:images', (e, token, noteId, only) => {
   const out = { saved: 0, failed: 0 };
   if (!fromOurWindow(e) || typeof token !== 'string' || !pendingImportImages.has(token)) return out;
-  const files = pendingImportImages.get(token);
+  let files = pendingImportImages.get(token);
   pendingImportImages.delete(token);
+  pendingWebPages.delete(token);
+  if (Array.isArray(only)) files = files.filter(f => only.includes(f.id));   // Web ページ: 本文に残った画像だけ
   if (!validId(noteId) || store.readOnly || store.isReadOnly(noteId)) { out.failed = files.length; return out; }
   for (const f of files) {
     try {
-      const item = saveAttachment(noteId, f.name, fs.readFileSync(f.path));
+      const item = saveAttachment(noteId, f.name, f.buf || fs.readFileSync(f.path));
       if (item.fileId === f.id) out.saved++; else out.failed++;
     } catch (err) { out.failed++; }
   }
@@ -926,6 +930,42 @@ function readTextFile(file, ctx) {
     return item;
   } catch (err) { return { name: name, ok: false, message: T('impReadFailed') }; }
 }
+/* ---------- 保存した Web ページ(.mhtml・.html)のインポート ----------
+   ファイルを読んで画像を取り出すのは webimport.js、本文の選び出しと Markdown への変換は画面側(renderer/webpage.js)。
+   画面には HTML の文字と合言葉(web)だけを渡す。画面は、ページの画像の候補を渡して、添付の名前を受け取る(import:webImages) */
+const TEN_MIN = 10 * 60 * 1000;
+function readWebFile(file, mode) {
+  const name = path.basename(file);
+  try {
+    const st = fs.statSync(file);
+    if (!st.isFile()) return { name: name, ok: false, message: T('impNotFile') };
+    if (st.size > webImport.MAX_PAGE) return { name: name, ok: false, message: T('impTooLarge', { mb: webImport.MAX_PAGE / 1024 / 1024 }) };
+    const page = webImport.readPage(file);
+    if (!page) return { name: name, ok: false, message: T('impWebBroken') };
+    const token = crypto.randomBytes(16).toString('hex');
+    pendingWebPages.set(token, webImport.imagePicker(page));
+    setTimeout(() => { pendingWebPages.delete(token); pendingImportImages.delete(token); }, TEN_MIN).unref();
+    return { name: name, ok: true, kind: 'web', web: token, mode: mode, html: page.html, url: page.url, date: page.date };
+  } catch (err) { return { name: name, ok: false, message: T('impReadFailed') }; }
+}
+// 画像ごとの候補(参照の並び)→ [{ id: 添付の名前 } | { tiny: true } | null]。取り込む画像は、メモができてから import:images で添付にする
+ipcMain.handle('import:webImages', (e, token, lists) => {
+  if (!fromOurWindow(e) || typeof token !== 'string' || !pendingWebPages.has(token) || !Array.isArray(lists)) return [];
+  const picker = pendingWebPages.get(token);   // 2回呼ばれる(SVG は、画面が PNG にしてからもう一度渡す)
+  const out = lists.slice(0, 2000).map(picker.pick);
+  if (picker.files.length) pendingImportImages.set(token, picker.files);
+  return out;
+});
+// 取り込み方を選んでもらう(1回のインポートで1度だけ)。HTML は、今までどおりタグの付いた文字のまま取り込むこともできる
+async function askWebMode(files) {
+  const modes = ['main', 'all'].concat(files.some(webImport.isHtml) ? ['raw'] : []);
+  const r = await dialog.showMessageBox(win, {
+    type: 'question', title: APP_NAME, noLink: true, defaultId: 0, cancelId: modes.length,
+    buttons: modes.map(m => T({ main: 'impWebMain', all: 'impWebAll', raw: 'impWebRaw' }[m])).concat([T('cancel')]),
+    message: T('impWebQ', { n: files.length, name: path.basename(files[0]) }), detail: T('impWebDetail') + (modes.length > 2 ? '\n' + T('impWebRawDetail') : '')
+  });
+  return modes[r.response] || null;
+}
 /* ---------- アーカイブ(.everpad)のインポート ----------
    同じ ID のメモがあれば「上書き / 新しい ID で取り込む / 中止」を選んでもらう。
    上書きは、いまあるメモのファイルをごみ箱に移してから書く(EverPad からは元に戻せない)。
@@ -990,11 +1030,15 @@ async function runImport(files) {
   let flushed = null;
   const flushOnce = () => flushed || (flushed = flushRenderer());
   const items = [];
+  const webs = store.readOnly ? [] : files.filter(webImport.isWebPage);
+  const webMode = webs.length ? await askWebMode(webs) : null;
   const ctx = { vaults: new Map() };   // 同じ保管庫から何件も取り込むときに、保管庫の一覧を使い回す
   for (const file of files) {
     // 保存先を読み取り専用で開いているときは、取り込まない(読めなかったファイルと同じ一覧で知らせる)
     if (store.readOnly) { items.push({ name: path.basename(file), ok: false, message: T('dirRoBlocked') }); continue; }
     if (startsWithZip(file)) { const r = await importArchive(file, flushOnce); if (r) items.push(r); }
+    else if (webImport.isWebPage(file) && !webMode) continue;   // キャンセル
+    else if (webImport.isMhtml(file) || (webImport.isHtml(file) && webMode !== 'raw')) items.push(readWebFile(file, webMode === 'raw' ? 'main' : webMode));
     else items.push(readTextFile(file, ctx));
   }
   // Obsidian のメモへのリンク: 行き先が一緒に取り込んだファイルなら、その番号(key)。画面がメモを作ってから note: のリンクにする
@@ -1013,6 +1057,7 @@ ipcMain.on('app:ready', e => {
   for (const name of pendingSends.splice(0)) win.webContents.send('menu', name);
   if (pendingImports.length) importFiles(pendingImports.splice(0));
 });
+const WEB_EXTS = ['mhtml', 'mht', 'html', 'htm'];
 const TEXT_EXTS = ['txt', 'md', 'markdown', 'csv', 'tsv', 'log', 'ini', 'json', 'xml', 'html', 'htm'];
 async function pickImport() {
   const r = await dialog.showOpenDialog(win, {
@@ -1020,8 +1065,9 @@ async function pickImport() {
     defaultPath: importStartDir(),
     properties: ['openFile', 'multiSelections'],
     filters: [
-      { name: T('impFilterSupported'), extensions: ['everpad'].concat(TEXT_EXTS) },
+      { name: T('impFilterSupported'), extensions: ['everpad', 'mhtml', 'mht'].concat(TEXT_EXTS) },
       { name: T('arcFilter'), extensions: ['everpad'] },
+      { name: T('impFilterWeb'), extensions: WEB_EXTS },
       { name: T('impFilterText'), extensions: TEXT_EXTS },
       { name: T('impFilterAll'), extensions: ['*'] }
     ]

@@ -16,12 +16,12 @@
   "scripts": {
     "vendor:katex": "node tools/vendor-katex.js",
     "vendor:mermaid": "node tools/vendor-mermaid.js",
-    "prestart": "node tools/vendor-katex.js && node tools/vendor-mermaid.js",
+    "prestart": "node tools/vendor-katex.js && node tools/vendor-mermaid.js && node tools/vendor-readability.js",
     "start": "electron .",
     "test": "node --test",
-    "predist": "node tools/vendor-katex.js && node tools/vendor-mermaid.js && node tools/portable-unpack.js",
+    "predist": "node tools/vendor-katex.js && node tools/vendor-mermaid.js && node tools/vendor-readability.js && node tools/portable-unpack.js",
     "dist": "electron-builder",
-    "predist:store": "node tools/vendor-katex.js && node tools/vendor-mermaid.js && node tools/make-store-assets.js",
+    "predist:store": "node tools/vendor-katex.js && node tools/vendor-mermaid.js && node tools/vendor-readability.js && node tools/make-store-assets.js",
     "dist:store": "electron-builder --win appx"
   },
   "build": {
@@ -49,6 +49,7 @@
       "mdimages.js",
       "mdexport.js",
       "obsimport.js",
+      "webimport.js",
       "ziplite.js",
       "build/icon.ico",
       "build/icon.png",
@@ -140,6 +141,7 @@
     }
   },
   "devDependencies": {
+    "@mozilla/readability": "^0.6.0",
     "electron": "^45.2.3",
     "electron-builder": "^26.18.0",
     "gemoji": "^8.1.0",

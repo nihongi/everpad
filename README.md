@@ -23,6 +23,7 @@ EverPad is a note-taking app for Windows. You write in plain text or Markdown, w
 - **Bookmarks**: keep the notes you use often in the Bookmarks tab of the side panel, sorted into folders. Click ☆ next to the title (`Ctrl+D`) to add the open note, and drag to reorder.
 - **Images and attachments**: paste screenshots or drop files into a note.
 - **Links from the web browser**: drag the icon to the left of the address in Chrome or Edge (or a link on a page) onto a note to insert `[page title](URL)`.
+- **Web pages as notes**: import a web page saved in the browser (`.mhtml` or `.html`), and EverPad picks out the main text and makes a note with its images.
 - **Print and export**: print a note, or save it as a PDF or as one web page file (HTML or MHTML) with the images included, with the same formatting as the preview. A note can also be saved as AsciiDoc, as a Word document (`.docx`) or as LaTeX (`.tex`), keeping its headings, lists, tables, images and formulas, or as Markdown with its images and attachments as separate files, ready for GitHub or Obsidian.
 - **Slides**: split a note with `---` lines to make 16:9 slides, as in Marp. Show them full screen with View → Slideshow (`F5`), or save them as a web page, a PDF or a PowerPoint file with editable text and equations. With `marp: true` in the front matter, the preview and the history show the note as slides.
 - **Keyboard shortcuts you can change**: assign the keys you like from File → Keyboard Shortcuts….
@@ -92,7 +93,7 @@ EverPad Data\
 | Back to the previously viewed note | `Alt+←` |
 | Bookmark the open note (if it is bookmarked: move it to another folder or remove it) | `Ctrl+D` (or ☆ next to the title) |
 | Show the bookmarks | `Ctrl+Shift+O` |
-| Import (EverPad archives and text files) | `Ctrl+O` |
+| Import (EverPad archives, text files and saved web pages) | `Ctrl+O` |
 | Export as a text file | `Ctrl+Shift+E` |
 | Print | `Ctrl+P` |
 | Export as PDF | `Ctrl+Shift+P` |
@@ -275,6 +276,7 @@ On macOS, Ctrl becomes ⌘, and some keys are different (see "macOS and Linux (u
 
 - When you paste text copied from a web page, Word, Excel, Google Docs or the EverPad preview, its formatting is turned into Markdown: headings, bold, italic, strikethrough, code, lists (with check boxes), block quotes, code blocks, tables, links and horizontal rules. Bold or italic set with styles (as Google Docs does) counts too. Pasting is one edit, which `Ctrl+Z` undoes. This works in the Text view and in the part or table cell you are editing in the preview (a table cell gets one line, without headings or lists).
 - Merged cells and the title of a pasted table are kept (see "Merged cells, header rows and table titles"). The rows of `<thead>` become header rows; without them, the rows at the top made only of header cells (`<th>`), or else the first row when all its cells are bold. Otherwise an empty header row is added (shown as a thin row), and all the copied rows stay as rows of the table. A cell merged from the header rows into the rows below becomes empty cells below the header. The alignment of a column is the one most of its cells have; a cell aligned differently keeps its alignment with spaces (see "Aligning one cell" below).
+- Tables that a web page uses only for layout, as many old pages do, are removed and their contents are placed one after another. Real tables inside them stay tables. This applies to tables that the page marks as layout, tables without borders or headers that contain another table, and one-row column layouts marked as having no border (and tables inside these with only one filled cell). It does not apply to pastes from Word, Excel, Google Sheets and similar programs.
 - Numbered and nested lists copied from Word or Google Docs keep their numbers and levels. Letters and Roman numerals (a., i.) become numbers, because Markdown has no way to write them.
 - From the EverPad preview, formulas, diagrams, links to notes, attachments, emoji, alerts, footnotes and front matter come back as they were written. Formulas copied from web pages that use KaTeX or MathML come back as LaTeX when the page keeps it.
 - Attachments copied from another note, from its preview or as text from its Text view, are copied into this note together with their files. If the original note no longer has a file, the attachment syntax is kept and EverPad tells you.
@@ -302,7 +304,7 @@ On macOS, Ctrl becomes ⌘, and some keys are different (see "macOS and Linux (u
 
 **Importing and exporting**
 
-- File → Import… (`Ctrl+O`) imports EverPad archives (`.everpad`) and text files. EverPad tells them apart by their contents, so you can choose several files of both kinds at once.
+- File → Import… (`Ctrl+O`) imports EverPad archives (`.everpad`), text files, and web pages saved in the browser (`.mhtml` and `.html`; see "Importing web pages"). You can choose files of different kinds at once.
 - File → Export has nine formats: Text File… (`Ctrl+Shift+E`), Markdown… (see "Exporting as Markdown"), PDF… (`Ctrl+Shift+P`, see "Printing and PDF"), HTML… and MHTML… (see "HTML and MHTML"), AsciiDoc…, Word Document… and LaTeX… (see "AsciiDoc, Word and LaTeX") and EverPad Archive…. Printing (File → Print…) is a separate command because it does not create a file.
 - The file dialogs open in the folder you used last time, remembered separately for importing and exporting (all export formats and Save Image As… share one folder) and kept after EverPad is closed. The first time, or if that folder no longer exists, importing opens the data folder and exporting opens Documents.
 
@@ -338,6 +340,50 @@ On macOS, Ctrl becomes ⌘, and some keys are different (see "macOS and Linux (u
   - Code blocks, code, formulas and the front matter are not changed. PDF page numbers (`#page=3`) and highlight colors are not used.
 - An imported note belongs to EverPad and has no link to the original file; EverPad does not record where it was imported from.
 - File → Export → Text File… (`Ctrl+Shift+E`) saves the current note as a `.txt` or `.md` file (UTF-8 without BOM, CRLF line breaks). While the history is shown, the version being viewed is exported. The text is saved exactly as written, and attachments are not included. To include them, or to show the file on GitHub, use File → Export → Markdown….
+
+**Importing web pages**
+
+A web page you have open in the browser can become a note with its images. First save the page to a file in the browser, then import the file into EverPad. EverPad does not connect to the internet.
+
+**Step 1: Save the page in the browser**
+
+1. Open the page and **scroll from the top to the end, without skipping any part**. Images that load only when they are about to come into view may be missing from the file if you save the page before they load. Jumping straight to the end, for example with the `End` key, does not load the images in between. On a long page, making the page smaller with `Ctrl+-` (`⌘-` on a Mac) makes scrolling quicker (`Ctrl+0`, or `⌘0` on a Mac, resets it).
+2. Press `Ctrl+S` (`⌘S` on a Mac).
+3. In the save dialog, choose the format below under "Save as type" ("Format" on a Mac), and save.
+
+| Browser | Format to choose | What you get |
+| --- | --- | --- |
+| Google Chrome (recommended) | **Webpage, Single File** (`*.mhtml`) | One `.mhtml` file |
+| Microsoft Edge (recommended) | **Webpage, single file** (`*.mhtml`) | One `.mhtml` file |
+| Chrome or Edge, another format | "Webpage, Complete" (`*.html`) | An `.html` file and a "…_files" folder with the images |
+| Firefox | "Web Page, complete" | Same as above |
+
+- If in doubt, choose **the format that makes an `.mhtml` file**. The images are in the same file, so it is easy to move and to clean up.
+- If you saved the page as "Complete", **keep the `.html` file and the "…_files" folder in the same place** when you import it. If you move only the `.html` file, the images cannot be imported.
+- If images are missing from an `.mhtml` file, try saving the page as "Complete". The browser downloads images that have not loaded yet when it saves the page, so they may be included.
+- "HTML Only" does not save the images, so they become links to the images on the internet.
+- Pages you read while signed in can be imported too, because the browser saves what is on the screen.
+
+**Step 2: Import the file into EverPad**
+
+1. Choose File → Import… (`Ctrl+O`) and select the saved files (`.mhtml` or `.html`). You can select several at once. Right-clicking a file and choosing Send to → EverPad works too (not in the Microsoft Store version; see "Importing text files" for adding EverPad to the menu).
+2. Choose how to import:
+   - **Main Text Only**: picks out the article and leaves out menus, advertisements and so on. This is the usual choice. If the main text cannot be identified, the whole page is imported and a message says so.
+   - **Whole Page**: imports all the text and images of the page. Use it when Main Text Only leaves out something you need.
+   - **As HTML Source**: imports an HTML file as text, with its tags (shown only when an `.html` file is selected).
+3. You get a note with the title, the URL of the page, the time it was saved and the text. The images become attachments of the note, so you can delete the saved files after importing.
+
+**What is imported**
+
+- Headings, bold, italics, lists, links, quotes, tables and code blocks become Markdown, so you can search and edit the note like any other.
+- Tables used only for layout, as on many old pages, are removed and their contents are placed one after another. Real tables inside them stay tables.
+- Formulas are kept as formulas when the page contains their LaTeX (as on Wikipedia and pages that use KaTeX). On other pages they may turn into broken text.
+- Images can be PNG, JPEG, GIF, WebP, BMP or AVIF. SVG figures are converted to PNG. Images that are not in the saved file become links, and a message says how many. Up to 200 images are imported from one page.
+- Columns, colors, videos and interactive parts are not imported, nor is content embedded from other pages in a frame (such as embedded posts and maps).
+- Main Text Only is a guess: part of the text may be missing, or unneeded parts may remain.
+- Files can be up to 200 MB. Scripts in the page are not run. Images are read only from inside the `.mhtml` file, or from the folder of the `.html` file and below.
+- Dropping the file onto a note attaches it as a file instead of importing it.
+- Safari's web archives are not supported.
 
 **Exporting as Markdown**
 
@@ -677,17 +723,18 @@ docexport.js     Building AsciiDoc, Word and LaTeX files for File → Export (te
 mdexport.js      Building Markdown files with their images and attachments for File → Export (testable without Electron)
 datalock.js      The marker file that lets only one EverPad edit a data folder, and hands editing over between them (testable without Electron)
 textcodec.js     Detecting the encoding of imported text files (testable without Electron)
+webimport.js     Reading web pages saved in the browser (MHTML and HTML) and taking out their images (testable without Electron)
 obsimport.js     Rewriting Obsidian-only syntax and finding images and files in the vault when importing from an Obsidian vault (testable without Electron)
 pasteclip.js     Checking the temporary image files that Word and Excel copy, before they are added as attachments (testable without Electron)
 archive.js       EverPad archives: building, checking and reading (testable without Electron)
 ziplite.js       Minimal ZIP reading and writing for archives, using Node.js zlib (testable without Electron)
 sendto.js        The "Send to" shortcut and reading files passed at startup (testable without Electron)
 renderer/        The UI (index.html / styles.css / app.js), the history, Markdown and search logic (core.js), the bookmark tree (bmtree.js), the English and Japanese texts (i18n.js), Mermaid diagrams (diagram.js),
-                 turning pasted formatted text (HTML) into Markdown (htmlmd.js),
+                 turning pasted formatted text (HTML) into Markdown (htmlmd.js), turning saved web pages into notes (webpage.js),
                  the emoji list for emoji shortcodes (emoji.js, made from gemoji by tools/make-emoji.js),
                  and the Markdown Guide window (help.html / help.css / help.js / help-content.js)
 tools/           The Etherpad import tool (import-etherpad.js), the Evernote import tool (import-evernote.js and evernote-dump.py), the Obsidian import tool (import-obsidian.js), the script that copies KaTeX into renderer/vendor/katex (vendor-katex.js),
-                 the script that copies Mermaid into renderer/vendor/mermaid (vendor-mermaid.js),
+                 the scripts that copy Mermaid and Readability into renderer/vendor (vendor-mermaid.js, vendor-readability.js),
                  the script that makes the Microsoft Store icons (make-store-assets.js), the script that makes renderer/emoji.js from gemoji (make-emoji.js),
                  the script that makes the portable exe unpack to a folder of its own for each launch (portable-unpack.js; runs before npm run dist),
                  the script that makes the README images in docs/images from sample notes (make-readme-media.js; needs ffmpeg),
@@ -695,6 +742,7 @@ tools/           The Etherpad import tool (import-etherpad.js), the Evernote imp
                  and the Windows startup checks used by GitHub Actions (ci-smoke-windows.ps1, ci-smoke-store.ps1)
 renderer/vendor/katex/  KaTeX for math (copied from node_modules automatically before npm start and npm run dist; not stored in Git)
 renderer/vendor/mermaid/  Mermaid for diagrams (copied the same way as KaTeX; not stored in Git)
+renderer/vendor/readability/  Readability for picking out the main text of saved web pages (copied the same way; not stored in Git)
 build/installer.nsh  The installer's "Send to" check box and the uninstaller's "delete settings" check box
 .github/workflows/build.yml  Building the Windows, macOS and Linux versions with GitHub Actions
 test/            Automated tests
@@ -726,7 +774,7 @@ EverPad is released under the MIT License. See [LICENSE](LICENSE) for the full t
 
 Copyright (c) 2026 Nobuyoshi NIHONGI
 
-The app also contains Electron (with Chromium and Node.js), KaTeX, Mermaid and the emoji names from gemoji. [LICENSES.md](LICENSES.md) lists them with links to their licenses. The Licenses button in Help → About EverPad opens that page.
+The app also contains Electron (with Chromium and Node.js), KaTeX, Mermaid, Readability and the emoji names from gemoji. [LICENSES.md](LICENSES.md) lists them with links to their licenses. The Licenses button in Help → About EverPad opens that page.
 
 ---
 
@@ -749,6 +797,7 @@ EverPad は Windows 用のメモ帳です。テキストまたは Markdown で�
 - **ブックマーク**: よく使うメモを、サイドパネルの「ブックマーク」タブに、フォルダに分けて置けます。題名の横の ☆(`Ctrl+D`)で開いているメモを追加し、ドラッグで並べ替えます。
 - **画像・ファイルの添付**: スクリーンショットを貼り付けたり、ファイルをドラッグ&ドロップしたりできます。
 - **ブラウザからのリンク**: Chrome や Edge のアドレスの左のアイコン(またはページの中のリンク)をメモにドラッグ&ドロップすると、`[ページのタイトル](URL)` を入れます。
+- **Web ページの取り込み**: ブラウザで保存した Web ページ(`.mhtml`・`.html`)をインポートすると、本文を選び出して、画像も入ったメモにします。
 - **印刷・エクスポート**: メモを、プレビューと同じ整形した見た目で印刷したり、PDF や、画像も入った1つの Web ページのファイル(HTML・MHTML)として保存したりできます。見出し・リスト・表・画像・数式を保ったまま、AsciiDoc、Word 文書(`.docx`)、LaTeX(`.tex`)としても保存できます。GitHub や Obsidian で使えるように、画像と添付ファイルを別のファイルにした Markdown としても保存できます。
 - **スライド**: Marp と同じく、メモを `---` の行で分けると 16:9 のスライドになります。「表示」→「スライドショー」(`F5`)で全画面にして見せたり、Web ページや PDF、文字と数式を編集できる PowerPoint のファイルとして保存したりできます。フロントマターに `marp: true` と書くと、プレビューと履歴でもスライドの形で見せます。
 - **キーボードショートカットを変えられる**: 「ファイル」→「キーボードショートカット…」で、好きなキーを割り当てられます。
@@ -818,7 +867,7 @@ EverPad Data\
 | 前に見たメモに戻る | `Alt+←` |
 | 開いているメモをブックマークに追加(入っていれば、入れるフォルダの変更か、外す) | `Ctrl+D`(題名の横の ☆ でも) |
 | ブックマークを表示 | `Ctrl+Shift+O` |
-| インポート(EverPad アーカイブとテキストファイル) | `Ctrl+O` |
+| インポート(EverPad アーカイブ・テキストファイル・保存した Web ページ) | `Ctrl+O` |
 | テキストファイルとしてエクスポート | `Ctrl+Shift+E` |
 | 印刷 | `Ctrl+P` |
 | PDF としてエクスポート | `Ctrl+Shift+P` |
@@ -1001,6 +1050,7 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
 
 - Web ページ・Word・Excel・Google ドキュメント・EverPad のプレビューなどからコピーした文書を貼ると、整形を Markdown にして入れます。見出し・太字・斜体・取り消し線・コード・箇条書き(チェックボックスも)・引用・コードブロック・表・リンク・区切り線です。文字飾りの指定で付けた太字や斜体(Google ドキュメントなど)も読みます。1回の貼り付けは1回の編集で、`Ctrl+Z` で戻せます。「テキスト」表示と、プレビューで編集している部分・表のセルで使えます(表のセルには、見出しやリストは作らず1行で入れます)。
 - 貼り付けた表の、結合したセルと表題も引き継ぎます(「セルの結合・見出しの行・表題」を参照)。`<thead>` の行を見出しの行にします。無ければ、先頭から続く見出しのセル(`<th>`)だけの行、それも無ければ、セルがすべて太字の最初の行です。どれでもなければ、空の見出しの行(細い行で出ます)を足して、コピーした行はすべて表の中身にします。見出しの行から下の行へまたがる結合は、見出しより下の側を空のセルにします。列の配置は、その列でいちばん多いセルの配置にし、それと違う配置のセルは、空白でその配置を残します(下の「セルだけの配置」を参照)。
+- 昔の Web ページなどで、段組みや余白のために使われている表は外し、中身を上から順に並べます。その中にある本物の表は、表のまま残ります。外すのは、ページに配置用と書いてある表、枠線も見出しもなく中に別の表が入っている表、枠なしと書いてある1行だけの段組みです(それらの中の、中身が1セルだけの表も外します)。Word・Excel・Google スプレッドシートなどからの貼り付けでは外しません。
 - Word や Google ドキュメントからコピーした番号付きや入れ子の箇条書きは、番号と段をそのまま入れます。英字やローマ数字の番号(a.・i.)は、Markdown に無いので数字の番号になります。
 - EverPad のプレビューからのコピーでは、数式・図・メモへのリンク・添付・絵文字・アラート・脚注・フロントマターを、元の書き方に戻します。KaTeX や MathML を使った Web ページの数式も、ページが LaTeX を持っていれば LaTeX に戻します。
 - 別のメモの添付をコピーして貼ると(プレビューからでも、「テキスト」表示の書き方のままでも)、ファイルもこのメモにコピーします。元のメモにファイルが無くなっていたときは、書き方を残して知らせます。
@@ -1028,7 +1078,7 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
 
 **インポートとエクスポート**
 
-- 「ファイル」→「インポート…」(`Ctrl+O`)で、EverPad アーカイブ(`.everpad`)とテキストファイルを取り込みます。中身で見分けるので、両方の種類をまとめて選べます。
+- 「ファイル」→「インポート…」(`Ctrl+O`)で、EverPad アーカイブ(`.everpad`)、テキストファイル、ブラウザで保存した Web ページ(`.mhtml`・`.html`。「Web ページのインポート」を参照)を取り込みます。違う種類のファイルも、まとめて選べます。
 - 「ファイル」→「エクスポート」には、「テキストファイル…」(`Ctrl+Shift+E`)、「Markdown…」(「Markdown のエクスポート」を参照)、「PDF…」(`Ctrl+Shift+P`。「印刷と PDF」を参照)、「HTML…」と「MHTML…」(「HTML と MHTML」を参照)、「AsciiDoc…」「Word 文書…」「LaTeX…」(「AsciiDoc・Word・LaTeX」を参照)、「EverPad アーカイブ…」の9つの形式があります。印刷(「ファイル」→「印刷…」)はファイルを作らないので、別の項目にしています。
 - ファイルを選ぶ窓は、前回使ったフォルダを開きます。インポートとエクスポートで別々に覚え(エクスポートは、どの形式も「名前をつけて画像を保存…」も同じフォルダを共有します)、EverPad を終了しても引き継ぎます。初めてのときや、そのフォルダが無くなったときは、インポートは保存先フォルダ、エクスポートはドキュメントを開きます。
 
@@ -1064,6 +1114,50 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
   - コードブロック・コード表記・数式・フロントマターの中は書き換えません。PDF のページの指定(`#page=3`)と強調の色は使いません。
 - 取り込んだメモは EverPad のメモで、元のファイルとは関係を持ちません(どこから取り込んだかも記録しません)。
 - 「ファイル」→「エクスポート」→「テキストファイル…」(`Ctrl+Shift+E`)で、今のメモを `.txt` か `.md` のファイルに保存します(UTF-8・BOM なし、改行は CRLF)。履歴の表示中は、見ている版を書き出します。本文は書いたままで、添付は含まれません。添付も書き出すときや、GitHub などで見せるときは、「エクスポート」→「Markdown…」を使ってください。
+
+**Web ページのインポート**
+
+ブラウザで開いた Web ページを、画像も入ったメモにできます。先にブラウザでページをファイルに保存し、そのファイルを EverPad にインポートします。EverPad はインターネットに接続しません。
+
+**手順 1: ブラウザでページを保存する**
+
+1. 取り込みたいページを開き、**上から順に、ページの最後までスクロールします**。画面に近づいたときに初めて読み込まれる画像は、読み込まれる前に保存すると、ファイルに入らないことがあります。`End` キーなどで最後まで一気に移動すると、途中の画像が読み込まれません。長いページでは、`Ctrl+-`(Mac では `⌘-`)で表示を小さくすると、早くスクロールできます(`Ctrl+0`、Mac では `⌘0` で戻ります)。
+2. `Ctrl+S`(Mac では `⌘S`)を押します。
+3. 保存の窓の「ファイルの種類」(Mac では「フォーマット」)で、次の表の形式を選んで保存します。
+
+| ブラウザ | 選ぶ形式 | できるもの |
+| --- | --- | --- |
+| Google Chrome (おすすめ) | **ウェブページ、1 つのファイル** (`*.mhtml`) | `.mhtml` のファイル1つ |
+| Microsoft Edge (おすすめ) | **Web ページ、単一ファイル** (`*.mhtml`) | `.mhtml` のファイル1つ |
+| Chrome・Edge の別の形式 | 「ウェブページ、完全」「Web ページ、すべて」(`*.html`) | `.html` のファイルと、画像などの入った「〜_files」フォルダ |
+| Firefox | 「Web ページ、完全」 | 同上 |
+
+- 迷ったら、**`.mhtml` になる形式**を選んでください。画像も1つのファイルに入るので、移動や片付けが簡単です。
+- 「完全」「すべて」で保存したときは、**`.html` と「〜_files」フォルダを、同じ場所に置いたまま**インポートしてください。`.html` だけを移動すると、画像を取り込めません。
+- `.mhtml` で画像が抜けるときは、「完全」「すべて」で保存してみてください。まだ読み込まれていない画像も、ブラウザが保存するときにダウンロードするので、入ることがあります。
+- 「HTML のみ」では画像が保存されないので、画像はインターネットの画像へのリンクになります。
+- ログインして読むページも、画面に出ている内容を保存するので取り込めます。
+
+**手順 2: EverPad にインポートする**
+
+1. 「ファイル」→「インポート…」(`Ctrl+O`)で、保存したファイル(`.mhtml` か `.html`)を選びます。何件かまとめて選べます。ファイルを右クリックして「送る」→「EverPad」でもできます(Microsoft Store 版を除く。「送る」への追加は「テキストファイルのインポート」を参照)。
+2. 取り込み方を選びます。
+   - **本文だけ**: メニューや広告などを除いて、記事の本文を取り込みます。ふつうはこれを選びます。本文を見分けられなかったときは、ページ全体を取り込んで知らせます。
+   - **ページ全体**: ページの文字と画像をすべて取り込みます。「本文だけ」で必要な部分が抜けたときに使います。
+   - **HTML のまま**: HTML のファイルを、タグの付いた文字のまま取り込みます(`.html` を選んだときだけ出ます)。
+3. 題名、元のページの URL と保存した日時、本文の入ったメモができます。画像はメモの添付になるので、取り込んだあとは、保存したファイルを消しても構いません。
+
+**取り込まれるもの**
+
+- 見出し・太字・斜体・リスト・リンク・引用・表・コードブロックは、Markdown になります。ふつうのメモと同じように、検索と編集ができます。
+- 昔のページなどで、段組みや余白のために使われている表は外し、中身を上から順に並べます。その中にある本物の表は、表のまま残します。
+- 数式は、ページが LaTeX の書き方を持っていれば(Wikipedia や、KaTeX を使ったページなど)数式になります。持っていないページの数式は、文字に崩れることがあります。
+- 画像は PNG・JPEG・GIF・WebP・BMP・AVIF です。SVG の図は PNG に変えます。保存したファイルに無い画像はリンクにして、その数を知らせます。1つのページから 200枚まで取り込みます。
+- 段組み・色・動画・ページの中の動く部分は入りません。ほかのページの中身を枠で埋め込んだ部分(埋め込みの投稿や地図など)も入りません。
+- 「本文だけ」の選び出しは推定なので、本文の一部が抜けたり、要らない部分が残ったりすることがあります。
+- 取り込めるファイルの大きさは 200MB までです。ページの中のスクリプトは実行しません。画像を読むのは、`.mhtml` の中と、`.html` と同じフォルダかその下だけです。
+- ファイルをメモにドラッグ&ドロップすると、インポートではなく、ファイルのままの添付になります。
+- Safari の「Web アーカイブ」には対応していません。
 
 **Markdown のエクスポート**
 
@@ -1403,17 +1497,18 @@ docexport.js     「エクスポート」の AsciiDoc・Word・LaTeX のファ�
 mdexport.js      「エクスポート」の Markdown のファイルの組み立てと、画像・添付ファイルの書き出し(Electron なしでテストできる)
 datalock.js      同じ保存先を編集する EverPad を1つにする目印のファイルと、編集の引き継ぎ(Electron なしでテストできる)
 textcodec.js     取り込むテキストファイルの文字コードの判定(Electron なしでテストできる)
+webimport.js     ブラウザで保存した Web ページ(MHTML・HTML)を読み、画像を取り出す(Electron なしでテストできる)
 obsimport.js     Obsidian の保管庫からのインポートで、Obsidian だけの書き方を直し、保管庫の中の画像・ファイルを探す(Electron なしでテストできる)
 pasteclip.js     Word・Excel がコピーした画像の一時ファイルを、添付にする前に確かめる(Electron なしでテストできる)
 archive.js       EverPad アーカイブの作成・検査・読み込み(Electron なしでテストできる)
 ziplite.js       アーカイブに使う最小限の ZIP の読み書き。Node.js の zlib を使う(Electron なしでテストできる)
 sendto.js        「送る」メニューのショートカットと、起動時に渡されたファイルの取り出し(Electron なしでテストできる)
 renderer/        画面(index.html / styles.css / app.js)、履歴・Markdown・検索のロジック(core.js)、ブックマークのツリー(bmtree.js)、日本語と英語の文言(i18n.js)、Mermaid の図(diagram.js)、
-                 貼り付けた整形された文書(HTML)を Markdown にする処理(htmlmd.js)、
+                 貼り付けた整形された文書(HTML)を Markdown にする処理(htmlmd.js)、保存した Web ページをメモにする処理(webpage.js)、
                  絵文字ショートコードの一覧(emoji.js。tools/make-emoji.js が gemoji から作る)、
                  「Markdown の書き方」の画面(help.html / help.css / help.js / help-content.js)
 tools/           Etherpad からの取り込みツール(import-etherpad.js)、Evernote からの取り込みツール(import-evernote.js と evernote-dump.py)、Obsidian からの取り込みツール(import-obsidian.js)、KaTeX を renderer/vendor/katex にコピーするスクリプト(vendor-katex.js)、
-                 Mermaid を renderer/vendor/mermaid にコピーするスクリプト(vendor-mermaid.js)、
+                 Mermaid と Readability を renderer/vendor にコピーするスクリプト(vendor-mermaid.js、vendor-readability.js)、
                  Microsoft Store 版のアイコンを作るスクリプト(make-store-assets.js)、gemoji から renderer/emoji.js を作るスクリプト(make-emoji.js)、
                  portable 版の exe が起動ごとに別のフォルダへ展開するようにするスクリプト(portable-unpack.js。npm run dist の前に動く)、
                  見本のメモから docs/images の README の画像を作るスクリプト(make-readme-media.js。ffmpeg が要る)、
@@ -1421,6 +1516,7 @@ tools/           Etherpad からの取り込みツール(import-etherpad.js)、E
                  GitHub Actions で使う Windows 版の起動の確認(ci-smoke-windows.ps1、ci-smoke-store.ps1)
 renderer/vendor/katex/  数式の表示に使う KaTeX(npm start と npm run dist の前に node_modules から自動でコピーする。Git には入れない)
 renderer/vendor/mermaid/  図の表示に使う Mermaid(KaTeX と同じく自動でコピーする。Git には入れない)
+renderer/vendor/readability/  保存した Web ページの本文の選び出しに使う Readability(同じく自動でコピーする。Git には入れない)
 build/installer.nsh  インストーラーの「送る」メニューと、アンインストーラーの「設定も削除する」のチェックボックス
 .github/workflows/build.yml  GitHub Actions で Windows 版・macOS 版・Linux 版を作る
 test/            自動テスト
@@ -1452,4 +1548,4 @@ EverPad は MIT License で公開しています。全文は [LICENSE](LICENSE) 
 
 Copyright (c) 2026 Nobuyoshi NIHONGI
 
-アプリには、Electron(Chromium と Node.js を含みます)、KaTeX、Mermaid と、gemoji の絵文字の名前も入っています。それらとライセンスへのリンクは、[LICENSES.ja.md](LICENSES.ja.md) にまとめてあります。「ヘルプ」→「EverPad について」の「ライセンス」ボタンで、このページを開けます。
+アプリには、Electron(Chromium と Node.js を含みます)、KaTeX、Mermaid、Readability と、gemoji の絵文字の名前も入っています。それらとライセンスへのリンクは、[LICENSES.ja.md](LICENSES.ja.md) にまとめてあります。「ヘルプ」→「EverPad について」の「ライセンス」ボタンで、このページを開けます。

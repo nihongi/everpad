@@ -502,6 +502,48 @@
     return tree;
   }
 
+  /* ---------- 配置用の表(貼り付け) ----------
+     昔の Web ページは、段組みや余白のために枠の無い表を使い、その中に本物の表を入れていることがある。そのままでは中の表が
+     1つのセルにつぶれるので、配置用の表を外して、セルの中身を順に並べる。
+     貼り付ける表は Excel などの本物の表のことが多いので、確実なときだけ外す: ページの作者が配置用と書いているもの、中に本物の表があるもの、
+     枠なしの1行だけの段組み。セルが1つの表や、空のセルの多い表は外さない。ただし、外すと決めた表の中にあって、中身のあるセルが1つまでの表
+     (inside。節の題名や余白)は、一緒に外す(保存した Web ページのインポートは webpage.js で、もう少し広く見る)。
+     見出しのセル・見出しの行・表題・枠線のある表と、中身のあるセルが2つ以上並ぶ行が2行以上ある表は外さない */
+  // Word・Excel・Google スプレッドシート・LibreOffice などからのコピー(配置用の表を探さない)
+  const fromOffice = html => /urn:schemas-microsoft-com:office|<meta[^>]+(?:ProgId|Microsoft|LibreOffice|OpenOffice)|\bmso-|class\s*=\s*["']?Mso|google-sheets-html-origin/i.test(String(html || ''));
+  function tableRows(t) {
+    const rows = [];
+    for (const c of kids(t)) { if (c.tag === 'tr') rows.push(c); else if (c.tag === 'thead' || c.tag === 'tbody' || c.tag === 'tfoot') rows.push(...kids(c).filter(r => r.tag === 'tr')); }
+    return rows;
+  }
+  const rowCells = r => kids(r).filter(c => c.tag === 'td' || c.tag === 'th');
+  const LINE_RE = /border[a-z-]*:[^;]*(solid|double|dotted|dashed|groove|ridge|inset|outset)/;
+  function isLayoutTable(t, inside) {
+    if (/^(presentation|none)$/i.test(attr(t, 'role').trim())) return true;
+    const rows = tableRows(t), cells = rows.flatMap(rowCells);
+    if (kids(t).some(c => c.tag === 'thead' || c.tag === 'caption') || cells.some(c => c.tag === 'th')) return false;
+    const border = attr(t, 'border').trim();
+    if ((t.attrs && t.attrs.border != null && border !== '0') || [t].concat(cells).some(n => LINE_RE.test(styleOf(n)))) return false;
+    // 中に本物の表(セルが2つ以上)がある。配置用の表は、内側から先に外してある
+    const full = n => kids(n).some(c => (c.tag ? c.tag === 'img' || full(c) : !!String(c.text || '').trim()));
+    if (inside) return cells.filter(full).length <= 1;
+    if (rows.filter(r => rowCells(r).filter(full).length > 1).length > 1) return false;
+    if (find(t, c => c.tag === 'table' && tableRows(c).flatMap(rowCells).length > 1)) return true;
+    return border === '0' && rows.length === 1 && !!find(t, c => /^(h[1-6]|ul|ol|hr|blockquote|pre)$/.test(c.tag));
+  }
+  function unwrapLayoutTables(n, inside) {
+    if (!n || !n.children) return n;
+    n.children = n.children.map(c => {
+      if (!c.tag) return c;
+      if (inside && c.tag === 'table' && !isLayoutTable(c, true)) return c;   // 本物の表の中は変えない
+      unwrapLayoutTables(c, inside);   // 内側の表から
+      if (c.tag !== 'table' || !(inside || isLayoutTable(c))) return c;
+      if (!inside) unwrapLayoutTables(c, true);
+      return { tag: 'div', attrs: {}, children: kids(c).filter(x => x.tag === 'caption').concat(tableRows(c).filter(r => !hidden(r)).flatMap(rowCells)).filter(x => !hidden(x)).map(x => ({ tag: 'div', attrs: {}, children: x.children })) };
+    });
+    return n;
+  }
+
   // EverPad のプレビューのフロントマター(キーと値の並び。tags は札のボタンの data-tag)
   function frontMatter(n) {
     const lines = [];
@@ -566,10 +608,10 @@
   }
 
   /* 画面: DOM の節 → 木(大きすぎる・深すぎるものは null) */
-  function fromDom(node) {
+  function fromDom(node, max) {
     let count = 0;
     const conv = (x, depth) => {
-      if (++count > MAX_NODES) throw new Error('too large');
+      if (++count > (max || MAX_NODES)) throw new Error('too large');
       if (x.nodeType === 3) return { text: x.nodeValue };
       if (x.nodeType !== 1) return null;
       const attrs = {};
@@ -621,7 +663,7 @@
     return '[' + escapeText(t, ctx).replace(/(?<!\\)\\\[/g, '[').replace(/(?<!\\)\]/g, '\\]') + '](' + urlPart(url) + ')';
   }
 
-  const api = { toMarkdown, isRich, hasText, fromDom, applyClassStyles, escapeText, escLineStart, dropUrl, anchorTitle, shortcutUrl, linkMd };
+  const api = { toMarkdown, isRich, hasText, fromDom, applyClassStyles, fromOffice, unwrapLayoutTables, escapeText, escLineStart, dropUrl, anchorTitle, shortcutUrl, linkMd };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HtmlMd = api;
 })(typeof window !== 'undefined' ? window : this);

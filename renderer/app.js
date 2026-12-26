@@ -2716,6 +2716,7 @@
       const doc = new DOMParser().parseFromString(html, 'text/html');
       tree = HtmlMd.fromDom(doc.body);
       if (tree) HtmlMd.applyClassStyles(tree, [...doc.querySelectorAll('style')].map(x => x.textContent).join('\n'));
+      if (tree && !HtmlMd.fromOffice(html)) HtmlMd.unwrapLayoutTables(tree);   // 昔の Web ページの、段組みや余白のための表
     } catch (err) { tree = null; }
     if (!tree || !HtmlMd.isRich(tree)) return null;
     if (cd.files && cd.files.length && !HtmlMd.hasText(tree)) return null;   // 画像だけ(Web ページの画像のコピーなど)は添付に
@@ -5617,6 +5618,19 @@
   /* ---------- テキストの取り込み・書き出し ----------
      取り込み: main.js が読んで文字コードを見分けたテキストを、1ファイル1つの新しいメモにする(最初の行が題名)。
      読めなかったファイルは、まとめて一覧で知らせる。 */
+  // 保存した Web ページ: 本文を選び出して Markdown にし、テキストのファイルと同じ形(text・images)にする
+  async function webText(it) {
+    let r = null;
+    try { r = await WebPage.convert({ html: it.html, url: it.url, mode: it.mode, imageLabel: T('imageName'), resolve: lists => api.webImages(it.web, lists) }); } catch (e) { r = null; }
+    it.html = '';
+    if (!r || !(r.title || r.md)) return false;
+    const when = it.date ? T('impWebSaved', { when: fmtFull(it.date) }) : '';
+    it.text = WebPage.noteText(r, r.url ? T('impWebFrom', { url: HtmlMd.linkMd(r.url, '') }) + (when && ' ' + when) : when);
+    it.imageIds = [...new Set([...it.text.matchAll(/attach:([0-9a-f]{16}\.[a-z0-9]{1,8})/g)].map(m => m[1]))];
+    if (it.imageIds.length) { it.images = it.web; it.imageCount = it.imageIds.length; }
+    it.remote = r.remote; it.whole = r.whole;
+    return true;
+  }
   api.onImport(async items => {
     const bad = items.filter(i => !i.ok).map(i => ({ name: i.name, message: i.message }));
     let last = null, made = 0, lastItem = null;
@@ -5624,6 +5638,7 @@
     // 先に、取り込むファイルのメモをすべて作る(Obsidian のメモどうしのリンクを、作ったメモへのリンクにするため。key → メモ)
     const madeBy = new Map();
     for (const it of items.filter(i => i.ok && i.kind !== 'archive')) {
+      if (it.kind === 'web' && !(await webText(it))) { bad.push({ name: it.name, message: T('impWebBroken') }); it.ok = false; continue; }
       const n = await makeNote();
       if (!n) { bad.push({ name: it.name, message: T('createFailed') }); continue; }
       madeBy.set(it.key, n);
@@ -5641,7 +5656,7 @@
       // (本文は main.js が attach: に書き換えてある)
       if (it.images) {
         let r = { saved: 0, failed: it.imageCount || 0 };
-        try { r = await api.importImages(it.images, n.id); } catch (e) { /* 入らなかった分を知らせる */ }
+        try { r = await api.importImages(it.images, n.id, it.imageIds); } catch (e) { /* 入らなかった分を知らせる */ }
         it.imagesSaved = r.saved;
         if (r.failed) bad.push({ name: it.name, message: T(it.obs ? 'impObsFilesFailed' : 'impImagesFailed', { n: r.failed }) });
       }
@@ -5666,6 +5681,8 @@
       box.appendChild(ul);
       openModal(T('impErrTitle'), box);
     } else if (made === 1 && lastArc) toast(T(lastItem.replaced ? 'arcReplaced' : 'arcDone', { title: shownTitle(lastArc.title) }));
+    else if (made === 1 && lastItem.kind === 'web') toast(T('impWebDone', { name: lastItem.name }) + (lastItem.imagesSaved ? T('impImages', { n: lastItem.imagesSaved }) : '')
+      + (lastItem.remote ? T('impWebRemote', { n: lastItem.remote }) : '') + (lastItem.whole ? T('impWebWhole') : ''), 8000);
     else if (made === 1) toast(T('impDone', { name: lastItem.name, enc: lastItem.encoding }) + (lastItem.obs ? T('impObs') : '')
       + (lastItem.imagesSaved ? T(lastItem.obs ? 'impObsFiles' : 'impImages', { n: lastItem.imagesSaved }) : ''));
     else if (made > 1) toast(T('impDoneN', { n: made }) + (items.some(i => i.ok && i.obs) ? T('impObs') : ''));

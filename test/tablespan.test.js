@@ -16,6 +16,33 @@ const L = s => s.split('\n');
 const bare = h => h.replace(/ (class|data-[a-z]+)="[^"]*"/g, '').replace(/<\/?div>/g, '').replace(/\n/g, '');
 const paste = h => H.toMarkdown(D.parseMarkup(h), { imageLabel: '画像' }).md;
 
+// Web ページからの貼り付け(app.js の pastedMarkdown と同じ順: 配置用の表を外してから読む)
+const pasteWeb = h => { const t = D.parseMarkup(h); if (!H.fromOffice(h)) H.unwrapLayoutTables(t); return H.toMarkdown(t, { imageLabel: '画像' }).md; };
+
+test('貼り付け: Web ページの配置用の表は外し、中の本物の表を残す。本物の表と Office の表は変えない', () => {
+  const real = '<table border="1"><tr><th>番号</th><th>内容</th></tr><tr><td>1</td><td>あ</td></tr></table>', MD = '| 番号 | 内容 |\n| --- | --- |\n| 1 | あ |';
+  // 何重にも入れた配置用の表(余白のセルつき)、段組みの中の表
+  assert.strictEqual(pasteWeb('<table border="0"><tr><td><table border="0"><tr><td width="20"></td><td>説明' + real + '</td></tr></table></td></tr><tr><td></td></tr></table>'), '説明\n\n' + MD);
+  assert.strictEqual(pasteWeb('<table><tr><td>メニュー</td><td>' + real + '</td></tr></table>'), 'メニュー\n\n' + MD);
+  // 外すと決めた表の中の、中身のあるセルが1つまでの表(節の題名・余白)も外す。中身が2つ以上ある表と枠線のある表は残す
+  assert.strictEqual(pasteWeb('<table border="0"><tr><td><table border="0"><tr><td></td><td><b>節1</b></td></tr></table>' + real + '<table><tr><td></td></tr></table><table><tr><td>甲</td></tr><tr><td>乙</td></tr></table><table border="1"><tr><td>丙</td></tr></table></td></tr></table>'),
+    '**節1**\n\n' + MD + '\n\n|  |\n| --- |\n| 甲 |\n| 乙 |\n\n|  |\n| --- |\n| 丙 |');
+  // 作者が配置用と書いた表(見出しの行と表題の文字も残す)、枠なしの1行の段組み
+  assert.strictEqual(pasteWeb('<table role="presentation"><caption>題</caption><thead><tr><th>頭</th></tr></thead><tr><td><b>左</b></td><td>右</td></tr></table>').replace(/\n+/g, '/'), '題/頭/**左**/右');
+  assert.strictEqual(pasteWeb('<table border="0"><tr><td><h2>左</h2></td><td><h2>右</h2></td></tr></table>'), '## 左\n\n## 右');
+  // 外さない: 1つのセル、1列、空のセルの多い表、枠なしのふつうの表、枠線・見出し・表題のある表の中の表、データの表の中の表
+  for (const h of ['<table><tr><td>x</td></tr></table>', '<table><tr><td>a</td></tr><tr><td>b</td></tr></table>', '<table border="0"><tr><td>a</td><td></td></tr><tr><td></td><td>b</td></tr></table>',
+    '<table border="0"><tr><td>a</td><td>b</td></tr></table>', '<table border="1"><tr><td>a</td><td>' + real + '</td></tr></table>', '<table style="border: 1px solid #ccc"><tr><td>a</td><td>' + real + '</td></tr></table>',
+    '<table><tr><td style="border-bottom:1px solid red">a</td><td>' + real + '</td></tr></table>', '<table><tr><th>a</th><td>' + real + '</td></tr></table>', '<table><caption>題</caption><tr><td>a</td><td>' + real + '</td></tr></table>',
+    '<table><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>' + real + '</td></tr></table>']) assert.strictEqual(pasteWeb(h), paste(h), h);
+  // Word・Excel・Google スプレッドシート・LibreOffice は対象外
+  const lay = '<table border="0"><tr><td>x</td><td>' + real + '</td></tr></table>';
+  for (const h of ['<html xmlns:o="urn:schemas-microsoft-com:office:office"><body>' + lay, '<meta name=ProgId content=Excel.Sheet>' + lay, '<meta name="generator" content="LibreOffice 24.2">' + lay,
+    '<google-sheets-html-origin>' + lay, '<p class=MsoNormal>a</p>' + lay]) { assert.ok(H.fromOffice(h), h); assert.strictEqual(pasteWeb(h), paste(h)); }
+  assert.ok(!H.fromOffice('<meta charset="utf-8"><p>Microsoft Office と Excel の話</p>' + lay));
+  assert.match(read('renderer/app.js'), /applyClassStyles\(tree[^\n]*\n\s*if \(tree && !HtmlMd\.fromOffice\(html\)\) HtmlMd\.unwrapLayoutTables\(tree\);/);
+});
+
 const SALES = '[売上][uriage]\n| 品目 | 期間 ||\n| ^^ | 上期 | 下期 |\n|---|---|---:|\n| 果物 | りんご | 100 |\n| ^^ | みかん | 80 |\n| 合計 || 180 |';
 
 test('表示: 横の結合(||)・縦の結合(^^)・見出しの行を複数・表題とラベル', () => {

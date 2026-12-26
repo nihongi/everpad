@@ -55,9 +55,9 @@ test('つなぎ込み: 取り込むファイルは main.js が預かり、画面
   assert.match(main, /pendingImportImages\.set\(token, li\.files\);/);
   assert.match(main, /item\.images = token;/);
   // 合言葉は1回だけ。読み取り専用のメモ・保存先には入れない。読んだときと中身が違えば入れない
-  assert.match(main, /ipcMain\.handle\('import:images', \(e, token, noteId\) => \{[\s\S]*?pendingImportImages\.delete\(token\);[\s\S]*?store\.isReadOnly\(noteId\)[\s\S]*?if \(item\.fileId === f\.id\) out\.saved\+\+; else out\.failed\+\+;/);
-  assert.match(pre, /importImages: \(token, noteId\) => ipcRenderer\.invoke\('import:images', token, noteId\)/);
-  assert.match(app, /if \(it\.images\) \{[\s\S]*?r = await api\.importImages\(it\.images, n\.id\);[\s\S]*?\}\n[\s\S]*?if \(text\) \{ const op = makeOp/);
+  assert.match(main, /ipcMain\.handle\('import:images', \(e, token, noteId, only\) => \{[\s\S]*?pendingImportImages\.delete\(token\);[\s\S]*?store\.isReadOnly\(noteId\)[\s\S]*?if \(item\.fileId === f\.id\) out\.saved\+\+; else out\.failed\+\+;/);
+  assert.match(pre, /importImages: \(token, noteId, only\) => ipcRenderer\.invoke\('import:images', token, noteId, only\)/);
+  assert.match(app, /if \(it\.images\) \{[\s\S]*?r = await api\.importImages\(it\.images, n\.id, it\.imageIds\);[\s\S]*?\}\n[\s\S]*?if \(text\) \{ const op = makeOp/);
   assert(pkg.build.files.includes('mdimages.js'), 'mdimages.js が配布物に入る');
   // 添付の名前の決め方は store.js の1か所
   assert.match(read('store.js'), /const fileId = attachmentId\(name, buf\);/);
