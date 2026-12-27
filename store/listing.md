@@ -3,7 +3,7 @@
 Partner Center の「Store 登録情報」に、言語ごとに貼り付けます。文字数の上限は Partner Center の画面の表示に従ってください(下の上限は目安です)。
 価格(無料かどうか)は書いていません。無料にする場合は、説明文の最後の段落に「無料で使えます」などを足せます。
 
-Store に出ている版: 0.57.1(「この版の新機能」は、この版の内容です。Store の更新を見送った版があるときは、次の更新の「この版の新機能」に、この版より後の変更をまとめて書きます)
+Store に出ている版: 0.58.0(「この版の新機能」は、この版の内容です。Store の更新を見送った版があるときは、次の更新の「この版の新機能」に、この版より後の変更をまとめて書きます)
 
 ---
 
@@ -54,7 +54,7 @@ EverPad は、直感的に使えて、すべてを記録するメモ帳です。
 ・印刷、PDF、HTML、MHTML、AsciiDoc、Word 文書(.docx)、LaTeX(.tex)、テキストファイルに書き出せます。Word では見出しのスタイルが付き、数式は Word で編集できる数式に、図は画像になります。LaTeX では数式を書いたまま渡せるので、論文やレポートの原稿にそのまま使えます。  
 ・GitHub などで見やすい Markdown のファイルにも書き出せます。画像と添付ファイルは、選んだものを別のファイルとして一緒に保存します。  
 ・メモを --- の行で分けると、スライドになります。全画面のスライドショーで発表したり、HTML・PDF・PowerPoint に書き出したりできます。PowerPoint では、数式も PowerPoint の数式として編集できます。  
-・テキストファイルを、メモとして取り込めます。  
+・テキストファイルや、ブラウザで保存した Web ページ(画像も)を、メモとして取り込めます。  
 ・EverPad アーカイブ(.everpad)には、メモの本文・すべての履歴・添付ファイルがまとめて入ります。別のパソコンへの引っ越しや受け渡しに使えます。  
 ・書き終えたメモは読み取り専用にして、うっかり書き換えないように守れます。
 
@@ -67,10 +67,10 @@ EverPad はオープンソース(MIT ライセンス)です。ソースコード
 
 ### この版の新機能(1,500 文字まで)
 
-・「ファイル」→「エクスポート」→「Markdown…」で、書き方を「書いたまま」「GitHub 向け」「Obsidian 向け」から選べるようにしました。「Obsidian 向け」は、数式、結合したセルのある表、絵文字を、Obsidian で見やすい書き方にします。
-・Obsidian の保管庫の中の Markdown のファイルをインポートすると、Obsidian だけの書き方を自動で直します。埋め込んだ画像やファイルは添付に、メモどうしのリンクは EverPad のリンクに、コールアウトは注意書きにします。「設定」→「インポート」で、本文の #タグ をタグにすることもできます。
-・ステータスバーに単語数を出すようにしました。選んでいるときは、選んだ部分の単語数です。
-・プレビューで編集している表のセルを右クリックすると、切り取り・コピー・貼り付けなどのメニューが出るようにしました。
+・ブラウザで保存した Web ページを、画像も入ったメモとしてインポートできるようになりました。ページを「ウェブページ、1 つのファイル」か「ウェブページ、完全」で保存し、「ファイル」→「インポート…」で選びます。本文だけか、ページ全体かを選べます。EverPad 自体はインターネットに接続しません。
+・プレビューで編集している表のセルでも、右クリックやショートカットキーで、太字・斜体・取り消し線・コードにできます。
+・メモの一覧で切れている長い題名は、マウスを重ねると全体が出ます。プロパティにも題名の全体が出ます。
+・レイアウトのために表を使っている Web ページの一部を貼り付けたとき、その表を外し、中にある本物の表だけを表として残すようにしました。
 
 ### 製品の機能(20 項目まで、各 200 文字まで)
 
@@ -159,7 +159,7 @@ KEEP AND SHARE
 • Print, or export to PDF, HTML, MHTML, AsciiDoc, Word (.docx), LaTeX (.tex) or a text file. Word documents get heading styles, formulas become Word equations you can edit, and diagrams become images. LaTeX files keep formulas exactly as written, ready for papers and reports.  
 • Export a note as Markdown that looks right on GitHub, with the images and attachments you choose saved as separate files.  
 • Split a note with --- lines to make slides. Present them as a full-screen slideshow, or export them to HTML, PDF or PowerPoint, where formulas become PowerPoint equations you can edit.  
-• Import text files as notes.  
+• Import text files, and web pages saved in your browser with their images, as notes.  
 • An EverPad archive (.everpad) holds a note's text, its whole history and its attachments, for moving notes to another PC or sharing them.  
 • Make a finished note read-only so it cannot be changed by accident.
 
@@ -172,10 +172,10 @@ EverPad is open source (MIT License). The source code is at https://github.com/n
 
 ### What's new in this version (up to 1,500 characters)
 
-• File > Export > Markdown… now lets you choose the syntax: As written, For GitHub or For Obsidian. For Obsidian writes formulas, tables with merged cells and emoji so that they look right in Obsidian.
-• When you import Markdown files from an Obsidian vault, Obsidian-only syntax is converted automatically: embedded images and files become attachments, links between notes become EverPad links, and callouts become alerts. In Settings > Import, you can also turn #tags in the text into tags.
-• The status bar now shows the number of words, for the selection while text is selected.
-• Right-clicking a table cell that you are editing in the preview now shows Cut, Copy, Paste and similar commands.
+• Import web pages saved in your browser as notes, with their images. Save the page as "Webpage, Single File" or "Webpage, Complete", then choose it in File > Import…. You can import only the main text or the whole page. EverPad itself does not connect to the internet.
+• While you edit a table cell in the preview, you can now make text bold, italic, struck through or code from the right-click menu or with the shortcut keys.
+• When a long title is cut off in the note list, hover over it to see the whole title. Properties shows the whole title too.
+• When you paste part of a web page that uses tables only for its layout, those tables are removed and the real tables inside them stay tables.
 
 ### Product features (up to 20, up to 200 characters each)
 
