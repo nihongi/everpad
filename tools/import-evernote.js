@@ -5,7 +5,7 @@
      --no-html なら HTML を使わない(それらは外れる)。
    - データベースは Python で読む(tools/evernote-dump.py。標準ライブラリだけ。evernote-backup がノートを Python の形で持つため)。
    - ノートごとに <ID>.jsonl(履歴。Evernote の過去の版は無いので、更新日時の1版)と <ID>.md(本文)、添付は <ID>.files に置く。
-   - 本文(ENML)は、貼り付けと同じ htmlmd.js で Markdown にする。<en-media> は添付に、<en-todo> はチェックボックスにする。
+   - 本文(ENML)は、貼り付けと同じ htmlmd.js で Markdown にする。<en-media> は添付に(画像と PDF はその場に表示する)、<en-todo> はチェックボックスにする。
    - 1行目は「# 題名」。タグとノートブック(--notebooks=tag)と元の URL は、フロントマター(tags・source)に書く。
    - --notebooks=tag(既定): すべてを出力フォルダに入れ、ノートブックの名前をタグにする(スタックがあれば「スタック/ノートブック」)。
      folder: ノートブックごとにフォルダを分ける。none: すべてを出力フォルダに入れ、ノートブックのことは残さない。
@@ -46,12 +46,13 @@ const MIME_EXT = {
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx'
 };
-/* 添付の名前: 元のファイル名(拡張子が無ければ種類から足す)。名前が無ければ image.png・file.pdf のように */
+/* 添付の名前: 元のファイル名(拡張子が無ければ種類から足す)。名前が無ければ image.png・file.pdf のように。
+   PDF は、「報告 2014.05」のような名前でも .pdf を足す(EverPad は拡張子で PDF と分かり、その場に表示する) */
 function resourceName(r) {
   const ext = MIME_EXT[String(r.mime || '').toLowerCase()] || '';
   let name = String(r.fileName || '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!name) name = (/^image\//i.test(r.mime || '') ? 'image' : 'file') + (ext ? '.' + ext : '');
-  else if (ext && !/\.[A-Za-z0-9]{1,8}$/.test(name)) name += '.' + ext;
+  else if (ext && (ext === 'pdf' ? !core.isPdfName(name) : !/\.[A-Za-z0-9]{1,8}$/.test(name))) name += '.' + ext;
   return name;
 }
 
@@ -108,7 +109,7 @@ function adaptTree(tree, res, used, stats, links) {
         else if (/^\d{1,4}$/.test(w) && +w > 0 && (!r.w || +w < r.w)) { img.width = w; stats.imgWidth = (stats.imgWidth || 0) + 1; }
       }
       return r.image ? { tag: 'img', attrs: img, children: [] }
-        : { tag: 'a', attrs: { class: 'att-file', 'data-att': r.fileId, title: r.name }, children: [{ text: r.name }] };
+        : { tag: 'a', attrs: { class: core.isPdfName(r.fileId) ? 'att-file att-pdf' : 'att-file', 'data-att': r.fileId, title: r.name }, children: [{ text: r.name }] };
     }
     if (t === 'en-todo') {
       stats.todo = (stats.todo || 0) + 1;
@@ -178,7 +179,7 @@ function noteText(note, res, used, opts) {
   const src = String(note.sourceURL || '').trim();
   if (src && !/[\u0000-\u001f]/.test(src)) fm.push('source: ' + JSON.stringify(src));
   const { md, stats } = enmlToMarkdown(note.content, res, used, opts.html, opts.links);
-  // 本文から参照していない添付と、参照していても本文に出なかった添付(Web クリップの隠した部分の中など)は、最後に並べる
+  // 本文から参照していない添付と、参照していても本文に出なかった添付(Web クリップの隠した部分の中など)は、最後に並べる(PDF もリンクのまま)
   const extra = [];
   for (const [h, r] of res) {
     if (used.has(h) && (r.missing || md.includes('(attach:' + r.fileId + ')') || md.includes('src="attach:' + r.fileId + '"'))) continue;

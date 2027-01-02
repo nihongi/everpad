@@ -30,23 +30,24 @@ test('ENML → Markdown: 見出し・太字・リスト・リンク・表(結合
   assert.deepStrictEqual(stats, {});
 });
 
-test('ENML → Markdown: en-media は添付(画像は表示、ほかはファイル)。見つからない参照は数える。en-todo・en-crypt・コードブロック', () => {
+test('ENML → Markdown: en-media は添付(画像と PDF は表示、ほかはファイル)。見つからない参照は数える。en-todo・en-crypt・コードブロック', () => {
   const res = resMap([['aa11', { fileId: '0123456789abcdef.png', name: 'shot.png', image: true }], ['bb22', { fileId: 'fedcba9876543210.pdf', name: '資料.pdf', image: false }],
-    ['cc33', { name: 'big.bin', missing: '大きすぎるため取り込めませんでした' }]]);
+    ['cc33', { name: 'big.bin', missing: '大きすぎるため取り込めませんでした' }], ['dd44', { fileId: '00112233aabbccdd.zip', name: 'a.zip', image: false }]]);
   const used = new Set();
   const enml = '<en-note><div><en-media hash="AA11" type="image/png"/></div><div><en-media hash="bb22" type="application/pdf"/></div>' +
-    '<div><en-media hash="cc33" type="application/octet-stream"/></div><div><en-media hash="zz99" type="image/png"/></div>' +
+    '<div><en-media hash="dd44" type="application/zip"/></div><div><en-media hash="cc33" type="application/octet-stream"/></div><div><en-media hash="zz99" type="image/png"/></div>' +
     '<div><en-todo checked="true"/>済み</div><div><en-todo/>まだ</div><div><en-crypt>xxx</en-crypt></div>' +
     '<div style="box-sizing: border-box; --en-codeblock:true;"><div>let a = 1;</div><div>let b = 2;</div></div></en-note>';
   const { md, stats } = E.enmlToMarkdown(enml, res, used);
   assert.match(md, /!\[shot\.png\]\(attach:0123456789abcdef\.png\)/);
-  assert.match(md, /\[資料\.pdf\]\(attach:fedcba9876543210\.pdf\)/);
+  assert.match(md, /^!\[資料\.pdf\]\(attach:fedcba9876543210\.pdf\)$/m);
+  assert.match(md, /^\[a\.zip\]\(attach:00112233aabbccdd\.zip\)$/m);
   assert.match(md, /big\.bin: 大きすぎるため取り込めませんでした/);
   assert.match(md, /☑ 済み/);
   assert.match(md, /☐ まだ/);
   assert.match(md, /暗号化された文/);
   assert.match(md, /```\nlet a = 1;\nlet b = 2;\n```/);
-  assert.deepStrictEqual([...used].sort(), ['aa11', 'bb22', 'cc33']);
+  assert.deepStrictEqual([...used].sort(), ['aa11', 'bb22', 'cc33', 'dd44']);
   assert.strictEqual(stats.missingMedia, 1);
   assert.strictEqual(stats.todo, 2);
   assert.strictEqual(stats.crypt, 1);
@@ -60,7 +61,7 @@ test('メモの文: フロントマターにタグ(ノートブックが先、�
   assert.ok(r.text.startsWith('---\ntags: ["My Work notes", 旅行, "it\'s"]\nsource: "https://example.com/a?b=1#c"\n---\n\n# 題名 \\*強調\\* の\n\n'), r.text);
   assert.deepStrictEqual(C.tagsOf(r.text), ['My Work notes', '旅行', "it's"]);
   assert.strictEqual(C.titleOf(r.text), '題名 *強調* の');
-  assert.ok(r.text.endsWith('![a.png](attach:0123456789abcdef.png)\n\n[b.pdf](attach:fedcba9876543210.pdf)'), r.text);
+  assert.ok(r.text.endsWith('![a.png](attach:0123456789abcdef.png)\n\n[b.pdf](attach:fedcba9876543210.pdf)'), r.text);   // 本文に無い PDF は、リンクのまま
   // スタックは「スタック/ノートブック」の階層のタグ。folder・none ではノートブックのタグを付けない
   assert.deepStrictEqual(C.tagsOf(E.noteText(Object.assign({}, note, { stack: '仕事' }), new Map(), new Set(), { notebooks: 'tag' }).text)[0], '仕事/My Work notes');
   for (const m of ['folder', 'none']) assert.deepStrictEqual(C.tagsOf(E.noteText(note, new Map(), new Set(), { notebooks: m }).text), ['旅行', 'my work notes', "it's"]);
@@ -127,6 +128,8 @@ test('ノートへのリンクの変換: 相手があればメモへのリンク
 test('添付の名前: 元の名前(拡張子が無ければ種類から足す)。名前が無ければ image.png・file.pdf', () => {
   assert.strictEqual(E.resourceName({ mime: 'image/png', fileName: '' }), 'image.png');
   assert.strictEqual(E.resourceName({ mime: 'application/pdf', fileName: '' }), 'file.pdf');
+  assert.strictEqual(E.resourceName({ mime: 'application/pdf', fileName: '報告 2014.05' }), '報告 2014.05.pdf');
+  assert.strictEqual(E.resourceName({ mime: 'application/pdf', fileName: 'A.PDF' }), 'A.PDF');
   assert.strictEqual(E.resourceName({ mime: 'image/jpeg', fileName: '写真' }), '写真.jpg');
   assert.strictEqual(E.resourceName({ mime: 'application/pdf', fileName: 'a/b:c.pdf' }), 'a b c.pdf');
   assert.strictEqual(E.resourceName({ mime: 'application/x-foo', fileName: 'x.dat' }), 'x.dat');

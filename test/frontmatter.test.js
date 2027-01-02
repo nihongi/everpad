@@ -3,7 +3,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const core = require('../renderer/core');
 const { Store } = require('../store');
@@ -177,7 +176,7 @@ test('フロントマターの挿入: いつもメモの先頭。もうあれば
 
 test('索引: タグを持ち、一覧に渡す(本文を読まずにタグで探せる)。索引の版は 6(6 で title を題名にした)', () => {
   assert.match(read('store.js'), /const INDEX_VERSION = 6;/);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'everpad-')); const s = new Store(dir); s.init();
+  const dir = require('../tools/testtmp').testTmp('everpad-fm-'); const s = new Store(dir); s.init();
   const id = '20260101-000001-aaaa', id2 = '20260101-000002-bbbb';
   s.create(id, 1); s.create(id2, 2);
   const text = '---\ntags: [YAML, 設計]\n---\n# 題名';

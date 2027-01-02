@@ -91,7 +91,7 @@
     for (const s of js) if (s.textContent.trim()) s.replaceWith(span(s.textContent.trim(), /mode=display/.test(s.type)));
   }
   // EverPad のプレビューだけが使う目印。ほかのサイトが同じ名前を使っていると、中身が別のものとして読まれるので外す
-  const OUR_CLASSES = ['math', 'math-display', 'fm', 'fm-row', 'fm-tags', 'diagram', 'note-link', 'att-file', 'att-img', 'link-other', 'emoji', 'alert', 'alert-title', 'fnref', 'fnback', 'footnotes', 'pe-tail', 'al-l', 'al-c', 'al-r'];
+  const OUR_CLASSES = ['math', 'math-display', 'fm', 'fm-row', 'fm-tags', 'diagram', 'note-link', 'att-file', 'att-pdf', 'pdf-box', 'att-img', 'link-other', 'emoji', 'alert', 'alert-title', 'fnref', 'fnback', 'footnotes', 'pe-tail', 'al-l', 'al-c', 'al-r'];
   const OUR_DATA = ['data-att', 'data-att-note', 'data-tex', 'data-src', 'data-note', 'data-target', 'data-alert', 'data-fn', 'data-tag', 'data-al'];
   function dropMarks(doc) {
     for (const el of doc.querySelectorAll('*')) {

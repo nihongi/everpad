@@ -107,7 +107,11 @@ function inline(src, cx) {
   s = C.inlineDollars(s, t => tex(t, false, '$' + t + '$'));
   s = s.replace(C.ESCAPE_RE, m => h.put(m));
   s = s.replace(C.HTML_TOKEN_RE, m => h.put(attachHtml(m, cx)));
-  s = s.replace(ATT_IMG_RE, (m, alt, id) => { const url = cx.att(id, h.back(alt), true); return h.put(url != null ? '![' + alt + '](' + url + ')' : cx.compat ? alt.trim() || cx.name(id) : m); });
+  s = s.replace(ATT_IMG_RE, (m, alt, id) => {
+    // その場に表示する PDF: GitHub は ![](….pdf) を壊れた画像にするので、リンクにする(Obsidian は、そのままその場に表示する)
+    const pdf = C.isPdfName(id), url = cx.att(id, h.back(alt), !pdf);
+    return h.put(url != null ? (pdf && cx.mode === 'github' ? '[' + (alt.trim() || cx.name(id)) + '](' : '![' + alt + '](') + url + ')' : cx.compat ? alt.trim() || cx.name(id) : m);
+  });
   s = s.replace(ATT_FILE_RE, (m, t, id) => { const url = cx.att(id, h.back(t), false); return h.put(url != null ? '[' + t + '](' + url + ')' : cx.compat ? t : m); });
   if (cx.compat) s = C.emojiText(s.replace(C.NOTE_LINK_RE, (m, t) => t));
   // 数式のある行の \$: GitHub では数式の区切りと区別できないので、<span> で囲む(GitHub の説明にある書き方)
@@ -150,7 +154,7 @@ function cellHtml(text, cx) {
     const url = cx.att(id, name, true);
     return url == null ? C.esc(name || cx.name(id)) : '<img src="' + url + '"' + rest + '>';
   });
-  h = h.replace(/<a class="att-file" href="#" data-att="([^"]+)" title="([^"]*)">([\s\S]*?)<\/a>/g, (m, id, t, inner) => {
+  h = h.replace(/<a class="att-file(?: att-pdf)?" href="#" data-att="([^"]+)" title="([^"]*)">([\s\S]*?)<\/a>/g, (m, id, t, inner) => {
     const url = cx.att(id, unent(t), false);
     return url == null ? inner : '<a href="' + url + '">' + inner + '</a>';
   });

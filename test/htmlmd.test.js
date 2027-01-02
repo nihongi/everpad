@@ -95,6 +95,8 @@ test('Word・Excel の一時ファイルの画像と、別のメモの添付の�
   const p = H.toMarkdown(tree('<p><img class="att-img" data-att="0123456789abcdef.png" alt="図" src="everpad-file://f/20261118-100001-pastea/0123456789abcdef.png"> <a class="att-file" href="#" data-att="fedcba9876543210.pdf" data-att-note="20261118-100001-pastea" title="資料">資料</a> <img class="att-img" data-att="1111111111111111.png" alt="x"></p>'), {});
   assert.strictEqual(p.md, '![図](attach:0123456789abcdef.png) [資料](attach:fedcba9876543210.pdf) ![x](attach:1111111111111111.png)');
   assert.deepStrictEqual(p.atts, [{ note: '20261118-100001-pastea', file: '0123456789abcdef.png' }, { note: '20261118-100001-pastea', file: 'fedcba9876543210.pdf' }]);
+  // その場に表示している PDF: ! を付けて戻し、枠の中は読まない
+  assert.strictEqual(H.toMarkdown(tree('<p><a class="att-file att-pdf" href="#" data-att="fedcba9876543210.pdf" title="資料">資料</a><span class="pdf-box">x</span></p>'), {}).md, '![資料](attach:fedcba9876543210.pdf)');
 });
 
 test('整形があるときだけ Markdown にする(色やフォントだけの HTML は、今までどおり文字のまま)', () => {

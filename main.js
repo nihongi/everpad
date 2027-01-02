@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, Menu, ipcMain, dialog, shell, nativeTheme, session, protocol, net, screen, clipboard, ClipboardItem, nativeImage } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, shell, nativeTheme, session, protocol, net, screen, clipboard, ClipboardItem, nativeImage, webFrameMain } = require('electron');
 const { pathToFileURL } = require('url');
 const path = require('path');
 const fs = require('fs');
@@ -24,6 +24,7 @@ const pageexport = require('./pageexport');
 const docexport = require('./docexport');
 const mdImages = require('./mdimages');
 const obsImport = require('./obsimport');
+const pdfsave = require('./pdfsave');
 const webImport = require('./webimport');
 const mdExport = require('./mdexport');
 // インポートした Markdown の画像で、メモができたら添付にするもの(合言葉 → [{ path, name, id }])。readTextFile が作り、import:images で使う
@@ -466,6 +467,9 @@ ipcMain.handle('memo:openFolder', e => {
    画面からは everpad-file://f/<メモID>/<ファイルID> で画像を読む(保存先のフォルダの外は読めない)。 */
 protocol.registerSchemesAsPrivileged([{ scheme: 'everpad-file', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
+// PDF をその場に表示する枠(renderer/pdfview.js)の中で開いてよい URL。chrome-extension は、Chromium に入っている PDF ビューア
+const PDF_FRAME = /^(?:everpad-file:\/\/pdf\/|chrome-extension:\/\/mhjfbmdgcfjbbpaeojofohoefgiehjai\/|about:blank$)/;
+
 const isImage = n => /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(n || '');
 // 開いてよい種類(実行ファイルやスクリプトは開かず、保存先のフォルダで場所を示すだけにする)
 const SAFE_OPEN = /\.(png|jpe?g|gif|webp|bmp|avif|pdf|txt|md|csv|tsv|docx?|xlsx?|pptx?|odt|ods|odp|mp3|wav|mp4|mov|webm)$/i;
@@ -724,7 +728,73 @@ ipcMain.on('edit:ctx', (e, st) => {
   e.returnValue = true;
 });
 
-ipcMain.handle('attach:menu', (e, noteId, fileId, name, image, x, y, canTrash) => {
+/* ---------- その場に表示した PDF の保存(pdfsave.js) ---------- */
+const pdfFrames = () => (win && !win.isDestroyed() ? win.webContents.mainFrame.framesInSubtree.filter(f => pdfsave.isViewer(f.url)) : []);
+// 読み込みの途中などで返事が無いときは、待ち続けない
+const askFrame = (f, code) => Promise.race([f.executeJavaScript(code).catch(() => null), new Promise(r => setTimeout(() => r(null), 1500))]);
+const safePdfName = name => { const n = String(name || '').replace(/[\\/:*?"<>|\r\n\t]/g, '_').trim().slice(0, 120) || 'PDF'; return /\.pdf$/i.test(n) ? n : n + '.pdf'; };
+function onPdfDownload(_e, item) {
+  const url = item.getURL();
+  if (!win || win.isDestroyed()) return;
+  if (!pdfsave.isInkDownload(url)) {
+    // 書き込みの無い PDF の保存: ほかの「名前をつけて保存」と同じフォルダから始める
+    item.setSaveDialogOptions({ title: T('saveAsTitle'), defaultPath: path.join(exportStartDir(), safePdfName(item.getFilename())) });
+    item.once('done', (_d, state) => { if (state === 'completed' && item.getSavePath()) rememberDir('export', item.getSavePath()); });
+    return;
+  }
+  // 書き込みの入った PDF: 一時ファイルに受け取ってから、保存のしかたを尋ねる
+  const name = safePdfName(item.getFilename());
+  let tmp = null;
+  try { tmp = fs.mkdtempSync(path.join(app.getPath('temp'), 'everpad-pdf-')); item.setSavePath(path.join(tmp, 'ink.pdf')); } catch (err) { item.cancel(); }
+  item.once('done', async (_d, state) => {
+    let ok = false;
+    try {
+      if (state !== 'completed' || !tmp) throw new Error(state);
+      ok = await saveInkPdf(url, name, path.join(tmp, 'ink.pdf'));
+    } catch (err) {
+      if (win && !win.isDestroyed()) await dialog.showMessageBox(win, { type: 'error', title: APP_NAME, noLink: true, buttons: ['OK'], message: T('attSaveFailed'), detail: errText(err) });
+    }
+    pdfFrames().forEach(f => f.executeJavaScript(pdfsave.doneScript(url, ok)).catch(() => {}));
+    if (tmp) try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (err) { /* 一時フォルダなので、残っても困らない */ }
+  });
+}
+/* 保存できたら true、やめたら false。メモの PDF を置き換えるときは、書き込みの入った PDF を新しい添付にして、本文のリンクを画面側で付け替える。
+   添付の名前は中身から決まり、過去の版も同じファイルを使うので、元のファイルは上書きしない(履歴では、前の PDF が見える) */
+async function saveInkPdf(url, name, file) {
+  let at = null;
+  for (const f of pdfFrames()) if (await askFrame(f, pdfsave.askScript(url))) { at = pdfsave.attachOf(f.parent && f.parent.url); break; }
+  // 置き換えられないわけ(履歴の表示は過去の版)。尋ねる前に、別のファイルにしか保存できないことを知らせる
+  const why = ui.hist ? 'pdfInkWhyHist' : store.readOnly ? 'pdfInkWhyDir' : at && store.isReadOnly(at.note) ? 'pdfInkWhyNote' : '';
+  if (why) {
+    const r = await dialog.showMessageBox(win, { type: 'info', title: APP_NAME, noLink: true, buttons: [T('pdfInkSaveAs'), T('cancel')], defaultId: 0, cancelId: 1, message: T('pdfInkOtherQ'), detail: T(why) });
+    if (r.response !== 0) return false;
+  } else if (at && store.attachmentPath(at.note, at.file)) {
+    const r = await dialog.showMessageBox(win, { type: 'question', title: APP_NAME, noLink: true, buttons: [T('pdfInkReplace'), T('pdfInkSaveAs'), T('cancel')], defaultId: 0, cancelId: 2, message: T('pdfInkSaveQ'), detail: T('pdfInkSaveDetail') });
+    if (r.response === 2) return false;
+    if (r.response === 0) {
+      const item = saveAttachment(at.note, name, fs.readFileSync(file));
+      win.webContents.send('pdf:replaced', { note: at.note, from: at.file, to: item.fileId });
+      return true;
+    }
+  }
+  const r = await dialog.showSaveDialog(win, { title: T('saveAsTitle'), defaultPath: path.join(exportStartDir(), name), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+  if (r.canceled || !r.filePath) return false;
+  fs.copyFileSync(file, r.filePath);
+  rememberDir('export', r.filePath);
+  return true;
+}
+/* 表示中の PDF に保存していない書き込みがあれば、捨ててよいかを確かめる。無いか、捨ててよければ true */
+async function pdfLeave() {
+  const dirty = await Promise.all(pdfFrames().map(f => askFrame(f, pdfsave.DIRTY_SCRIPT)));
+  if (!dirty.includes(true)) return true;
+  const r = await dialog.showMessageBox(win, { type: 'warning', title: APP_NAME, noLink: true, buttons: [T('pdfInkDiscard'), T('cancel')], defaultId: 1, cancelId: 1, message: T('pdfInkQ'), detail: T('pdfInkLeaveDetail') });
+  return r.response === 0;
+}
+ipcMain.handle('pdf:leave', e => (fromOurWindow(e) ? pdfLeave() : true));
+
+ipcMain.handle('attach:exists', (e, noteId, fileId) => fromOurWindow(e) && !!store.attachmentPath(noteId, fileId));
+// pdf: PDF のリンクを右クリックしたとき、'link'(ファイルへのリンク)か 'embed'(その場に表示している)。本文を書き換えるのは画面側
+ipcMain.handle('attach:menu', (e, noteId, fileId, name, image, x, y, canTrash, pdf) => {
   if (!fromOurWindow(e)) return null;
   const p = store.attachmentPath(noteId, fileId);
   if (!p) return { status: 'missing' };
@@ -745,6 +815,8 @@ ipcMain.handle('attach:menu', (e, noteId, fileId, name, image, x, y, canTrash) =
     },
     show: () => { shell.showItemInFolder(p); return { status: 'none' }; },
     trash: () => ({ status: 'trash' }),
+    embed: () => ({ status: 'embed' }),
+    unembed: () => ({ status: 'unembed' }),
     save: async () => {
       const ext = path.extname(p);
       let nm = String(name || '').replace(/[\\/:*?"<>|\r\n\t]/g, '_').trim().slice(0, 120) || T('file');
@@ -762,7 +834,8 @@ ipcMain.handle('attach:menu', (e, noteId, fileId, name, image, x, y, canTrash) =
       try { resolve((await actions[key]()) || { status: 'none' }); } catch (err) { resolve({ status: fail }); }
     };
     // 「ごみ箱に入れる…」は、選んだことだけを返す(本文のリンクを消すのは画面側なので、確認と削除は attach:trash で行う)
-    const tpl = buildAttachTemplate(!!image, { copy: wrap('copy', 'copyFailed'), open: wrap('open', 'none'), show: wrap('show', 'none'), save: wrap('save', 'saveFailed'), trash: canTrash ? wrap('trash', 'none') : null }, lang);
+    const tpl = buildAttachTemplate(!!image, { copy: wrap('copy', 'copyFailed'), open: wrap('open', 'none'), show: wrap('show', 'none'), save: wrap('save', 'saveFailed'), trash: canTrash ? wrap('trash', 'none') : null,
+      embed: pdf === 'link' ? wrap('embed', 'none') : null, unembed: pdf === 'embed' ? wrap('unembed', 'none') : null }, lang);
     // 何も選ばずに閉じたとき(クリックの処理より後に呼ばれることがあるので少し待つ)
     Menu.buildFromTemplate(tpl).popup({ window: win, callback: () => setTimeout(() => { if (!chosen) resolve({ status: 'none' }); }, 300) });
   });
@@ -1531,6 +1604,7 @@ async function switchFolder(dir, add) {
   if (!ok && !add) { dialog.showErrorBox(APP_NAME, T('dirMissing', { dir: dir })); buildMenu(); return; }
   dirBusy = true;
   try {
+    if (!(await pdfLeave())) return;
     let r;
     try { r = openStoreAt(dir); } catch (e) { dialog.showErrorBox(APP_NAME, T('dirOpenFailed', { dir: dir })); return; }
     await prepareRenderer();   // 書き込み待ちの編集と本文を書き出す(画面は読み直すまで読み取り専用になる)
@@ -1839,6 +1913,7 @@ function initLang() {
 }
 async function setLang(l) {
   if (l === lang) return;
+  if (!(await pdfLeave())) { buildMenu(); return; }   // 画面を読み直すので、PDF の書き込みが消える
   lang = l;
   writeConfig(Object.assign(readConfig(), { lang: l }));
   buildMenu();
@@ -2136,6 +2211,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      plugins: true,   // 添付の PDF をその場に表示する、Chromium の PDF ビューア(renderer/pdfview.js)
       spellcheck: false
     }
   });
@@ -2147,7 +2223,20 @@ function createWindow() {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.webContents.on('will-navigate', e => e.preventDefault());
+  win.webContents.on('will-navigate', e => {
+    e.preventDefault();
+    // その場に表示した PDF の中のリンクを押すと、ビューアはウィンドウのページを移そうとする。ほかのリンクと同じく、既定のブラウザで開く。
+    // PDF の枠を操作しているとき(フォーカスが枠の中にあるとき)だけにして、PDF が勝手に開けないようにする
+    const f = win.webContents.focusedFrame;
+    if (/^https?:\/\//i.test(e.url) && f && PDF_FRAME.test(f.url)) shell.openExternal(e.url);
+  });
+  // 枠(iframe)の中で開いてよいのは、添付の PDF と、Chromium の PDF ビューアだけ
+  win.webContents.on('will-frame-navigate', e => { if (!e.isMainFrame && !PDF_FRAME.test(e.url)) e.preventDefault(); });
+  // ビューアのペンの書き込みを保存できるようにする(pdfsave.js)
+  win.webContents.on('did-frame-finish-load', (_e, isMain, processId, routingId) => {
+    const f = isMain ? null : webFrameMain.fromId(processId, routingId);
+    if (f && pdfsave.isViewer(f.url)) f.executeJavaScript(pdfsave.HOOK_SCRIPT).catch(() => {});
+  });
   // キーボードショートカットの割り当て中は、押したキーを main.js が読む(画面を読み込み直したらやめる)
   win.webContents.on('before-input-event', onCaptureInput);
   win.webContents.on('did-start-loading', () => { keyCapture = null; });
@@ -2156,10 +2245,17 @@ function createWindow() {
   win.webContents.on('context-menu', (_e, params) => {
     const ctx = editCtx && Date.now() - editCtx.t < 3000 ? editCtx : null;
     editCtx = null;
-    const tpl = buildTemplate(params, { onSelectAll: () => send('selectall'), onFormat: kind => send('fmt:' + kind), onTable: id => send('tbl:' + id), table: ctx && ctx.table, onMath: ctx ? () => send('math') : null, inMath: !!(ctx && ctx.math), onDiagram: ctx ? () => send('diagram') : null, inDiagram: !!(ctx && ctx.diagram), onFrontMatter: ctx ? () => send('frontmatter') : null, onPastePlain: ctx ? () => send('pastePlain') : null, hasFm: !!(ctx && ctx.fm), cell: !!(ctx && ctx.cell), lang: lang, keys: curKeys() });
+    const tpl = buildTemplate(params, { onSelectAll: params.mediaType === 'plugin' ? null : () => send('selectall'), onFormat: kind => send('fmt:' + kind), onTable: id => send('tbl:' + id), table: ctx && ctx.table, onMath: ctx ? () => send('math') : null, inMath: !!(ctx && ctx.math), onDiagram: ctx ? () => send('diagram') : null, inDiagram: !!(ctx && ctx.diagram), onFrontMatter: ctx ? () => send('frontmatter') : null, onPastePlain: ctx ? () => send('pastePlain') : null, hasFm: !!(ctx && ctx.fm), cell: !!(ctx && ctx.cell), lang: lang, keys: curKeys() });
     if (tpl.length) Menu.buildFromTemplate(tpl).popup({ window: win });
   });
 
+  // その場に表示した PDF に、ペンで書き込んで保存していないと、ビューアがウィンドウを閉じるのを止める。Electron は何も出さずに閉じるのを
+  // やめるので、ここで確かめる。閉じるとき以外(保存先を切り替えて画面を読み込み直すときなど)は、止めずに進める
+  win.webContents.on('will-prevent-unload', e => {
+    if (!closing) { e.preventDefault(); return; }
+    const r = dialog.showMessageBoxSync(win, { type: 'warning', title: APP_NAME, noLink: true, buttons: [T('pdfInkClose'), T('cancel')], defaultId: 1, cancelId: 1, message: T('pdfInkQ'), detail: T('pdfInkDetail') });
+    if (r === 0) e.preventDefault(); else { closing = false; quitting = false; }
+  });
   // 閉じる前に、画面側の未保存の編集を書き出す
   win.on('close', e => {
     if (closing) return;
@@ -2188,12 +2284,18 @@ if (!app.requestSingleInstanceLock()) {
   if (process.platform === 'win32' && !isStore) app.setAppUserModelId(isPortable ? APP_ID + '.portable' : APP_ID);
   app.whenReady().then(() => {
     session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+    session.defaultSession.on('will-download', onPdfDownload);
+    // 画面(その場に表示する PDF も)からは、インターネットに接続させない。更新の確認は main.js の net.fetch が行うので、ここでは止めない
+    session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (d, cb) => cb({ cancel: d.webContentsId != null || !!d.frame }));
     protocol.handle('everpad-file', req => {
       try {
-        const [, noteId, fileId] = new URL(req.url).pathname.split('/');
+        // everpad-file://f/… は画像、everpad-file://pdf/… は、その場に表示する PDF(PDF だけを、PDF として返す)
+        const u = new URL(req.url), pdf = u.host === 'pdf';
+        const [, noteId, fileId] = u.pathname.split('/');
         const p = store.attachmentPath(decodeURIComponent(noteId || ''), fileId);
-        if (!p) return new Response('not found', { status: 404 });
-        return net.fetch(pathToFileURL(p).toString());
+        if (!p || (pdf && !/\.pdf$/i.test(p))) return new Response('not found', { status: 404 });
+        const file = net.fetch(pathToFileURL(p).toString());
+        return pdf ? file.then(r => new Response(r.body, { headers: { 'Content-Type': 'application/pdf', 'X-Content-Type-Options': 'nosniff' } })) : file;
       } catch (err) { return new Response('bad request', { status: 400 }); }
     });
     initLang();

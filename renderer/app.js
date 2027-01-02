@@ -712,6 +712,7 @@
       if (S.booted) { try { localStorage.setItem('everpad:mode', m); } catch (e) { /* 覚えられなくても動く */ } }
     }
     S.mode = m;
+    PdfView.keep(S.active);
     document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.mode === S.hbase)));
     $('histBtn').setAttribute('aria-pressed', String(m === 'history'));
     const pvShown = !$('preview').hidden;   // プレビューのまま作り直すのか(それなら今の高さを保つ)
@@ -946,11 +947,17 @@
   $('histBtn').addEventListener('click', toggleHistory);
 
   let selTok = 0;
+  /* 別のメモに移る前に、表示中の PDF に保存していない書き込みがあれば確かめる。移ってよければ true */
+  async function pdfLeave() {
+    if (!PdfView.loaded()) return true;
+    try { return await api.pdfLeave(); } catch (e) { return true; }
+  }
   async function select(id) {
     const tok = ++selTok;
     const n = await ensureLoaded(id);
     if (tok !== selTok) return false;          // 読み込み中に別のメモが選ばれた
     if (!n) { toast(T('loadFailed')); return false; }
+    if (id !== S.active && (!(await pdfLeave()) || tok !== selTok)) return false;
     show(id);
     return true;
   }
@@ -1188,6 +1195,7 @@
       // 作り直す前の、いちばん外側のかたまりの高さ(同じメモのプレビューの履歴を作り直すとき = 版を移す・再生)
       const oldMd = body.dataset.hvNote === n.id ? body.querySelector(':scope > .md') : null;
       const oldH = oldMd ? [...oldMd.children].map(hvInner) : null;
+      PdfView.park(body);
       body.innerHTML = '<div class="md">' + hvHtml(text, op, slides) + '</div>';
       body.dataset.hvNote = n.id;
       applyDocOpts(body.firstChild, docOpts(text), 'hv-h-');
@@ -1201,6 +1209,7 @@
       if (oldH) hvSizes(body.firstChild, oldH, chg.map(topOf).filter(Boolean));
       codeBlocks(body);
       lastHydrate = hydrate(body, cur().id);
+      PdfView.place(body, cur().id);
       if (target) hvKeep(body, target);
       else hvTok++;
       if (slides) {
@@ -1415,6 +1424,7 @@
     const loaded = await ensureLoaded(id);
     if (tok !== selTok) return;
     if (!loaded) { toast(T('loadFailed')); return; }
+    if (id !== S.active && (!(await pdfLeave()) || tok !== selTok)) return;
     // プレビュー(と、プレビューから入った履歴の表示)で開いたときは、プレビューのまま見せる(一覧から開いたときと同じ)
     const inPv = S.mode === 'preview' || (S.mode === 'history' && S.hbase === 'preview');
     if (pe.box) peClose(true);
@@ -1802,6 +1812,8 @@
   }
   async function createNote() {
     if (S.dirRO) { roBlocked(); return; }
+    if (!(await pdfLeave())) return;
+    PdfView.keep(null);   // 確かめたので、ここで閉じる(select でもう一度尋ねないように)
     const n = await makeNote();
     if (!n) { toast(T('createFailed')); return; }
     S.notes.push(n);
@@ -1816,6 +1828,7 @@
     const target = S.notes.find(n => n.id === id);
     if (!target) return;
     if (isRO(target)) { toast(T(S.dirRO ? 'dirRoBlocked' : 'roDelete')); return; }
+    if (id === S.active && !(await pdfLeave())) return;
     let yes = false;
     try { yes = await api.confirmTrash(T('confirmTrash', { title: shownTitle(target.loaded ? titleOf(target.text) : target.title) })); } catch (e) { yes = false; }
     if (!yes || !S.notes.includes(target)) return;
@@ -2316,6 +2329,7 @@
     if (sc) sc.scrollTop += pre.getBoundingClientRect().top - top;
     toast(T(codeWrap ? 'codeWrapDone' : 'codeScrollDone'));
   });
+  PdfView.init({ T: T, api: api });
   const attSizes = new Map();   // 読んだことのある添付の画像の大きさ(添付の名前 → { w, h })
   function hydrate(root, noteId, diagramOpts) {
     root.querySelectorAll('img[data-att]').forEach(img => {
@@ -2515,13 +2529,16 @@
     const chip = t.closest('.att-chip'), img = t.tagName === 'IMG' ? t : t.querySelector('img');
     const name = (chip && chip.dataset.name) || (img && img.alt) || t.title || t.textContent.trim();
     // 「ごみ箱に入れる…」は、編集画面の添付の一覧とプレビューだけ(履歴の表示は過去の版なので出さない)
-    attachMenu(t.dataset.att, name, isImageName(t.dataset.att), e.clientX, e.clientY, !t.closest('#hvBody'));
+    // PDF は、プレビューでは「ここに表示」「リンクに戻す」も選べる(スライドでは、いつもリンクなので出さない)
+    const pdf = isPdfName(t.dataset.att) && t.closest('#preview') && !t.closest('.slide') && peAllowed() ? t : null;
+    attachMenu(t.dataset.att, name, isImageName(t.dataset.att), e.clientX, e.clientY, !t.closest('#hvBody'), pdf);
   });
-  async function attachMenu(fileId, name, image, x, y, canTrash) {
+  async function attachMenu(fileId, name, image, x, y, canTrash, pdf) {
     let r = null;
-    try { r = await api.attachMenu(S.active, fileId, name, image, x, y, !!canTrash && !isRO(cur())); } catch (err) { r = null; }
+    try { r = await api.attachMenu(S.active, fileId, name, image, x, y, !!canTrash && !isRO(cur()), pdf ? (pdf.classList.contains('att-pdf') ? 'embed' : 'link') : ''); } catch (err) { r = null; }
     const st = r && r.status;
     if (st === 'trash') trashAttachment(fileId, name);
+    else if (st === 'embed' || st === 'unembed') pdfEmbed(pdf, st === 'embed');
     else if (st === 'missing') toast(T('fileMissing'));
     else if (st === 'copied') toast(T('imageCopied'));
     else if (st === 'copyFailed') toast(T('imageCopyFailed'));
@@ -2529,12 +2546,41 @@
     else if (st === 'saveFailed') toast(T('attSaveFailed'));
     else if (st === 'shown') toast(T('shownInFolder'));
   }
+  /* プレビューの PDF のリンク a を、その場に表示するか、リンクに戻す(元の文の ! を付け外しする。1回の編集なので、「元に戻す」で戻せる) */
+  async function pdfEmbed(a, on) {
+    if (!a || !a.isConnected || !peAllowed()) return;
+    if (!on && (!(await pdfLeave()) || !a.isConnected)) return;
+    if (pe.box) peClose();
+    const el = a.closest('[data-line]'), before = cur().text;
+    const from = el ? +el.dataset.line : 0, to = el ? (el.dataset.end != null ? +el.dataset.end : from + 1) : null;
+    const same = [...(el || $('preview')).querySelectorAll('a.att-file')].filter(x => x.dataset.att === a.dataset.att);
+    const text = setPdfEmbed(before, a.dataset.att, on, from, to, same.indexOf(a));
+    if (text == null) return;
+    const top = el ? el.getBoundingClientRect().top : null;
+    if (peSetText(text)) { peRecord(before, cur().text); peRerender(el ? from : null, top); }
+  }
+  /* PDF ビューアのペンで書き込んで「メモの PDF を置き換える」を選んだとき: 書き込みの入った PDF は、もう新しい添付 r.to になっている。
+     本文のリンクを付け替える(1回の編集なので、「元に戻す」で前の PDF に戻せる) */
+  api.onPdfReplaced(r => {
+    const n = cur();
+    if (!r || !n || n.id !== r.note || isRO(n) || S.mode === 'history') return;
+    if (pe.box) peClose();
+    const from = PdfView.current(n.id, r.from), before = n.text, text = replaceAttachId(before, from, r.to);
+    if (text === before) { toast(T('pdfInkSame')); return; }
+    PdfView.rename(n.id, from, r.to);
+    const top = $('preview').scrollTop;
+    if (!peSetText(text)) return;
+    peRecord(before, n.text);
+    if (S.mode === 'preview') { peRerender(null, null); $('preview').scrollTop = top; }
+    toast(T('pdfInkReplaced'));
+  });
   /* 添付をごみ箱に入れ、本文からその添付へのリンクを消す。リンクを消すのは編集画面での1回の編集なので、「元に戻す」で戻せる
      (プレビューから選んだときは、編集画面に切り替えてから消す)。ファイルはごみ箱から戻せる */
   async function trashAttachment(fileId, name) {
     const n = cur();
     if (!n) return;
     if (isRO(n)) { roBlocked(); return; }
+    if (isPdfName(fileId) && !(await pdfLeave())) return;
     const refs = removeAttachRefs(n.text, fileId).count;
     let r = null;
     try { r = await api.attachTrash(n.id, fileId, name, refs); } catch (e) { r = { status: 'failed' }; }
@@ -2844,6 +2890,9 @@
   }
   // ドラッグ&ドロップ(ウィンドウのどこでも。ファイルを落としてもページが切り替わらないようにする)
   document.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+  // その場に表示している PDF の枠は、マウスを受け取ってしまう。ファイルをドラッグしている間は素通しにして、上にドロップしても添付になるようにする
+  document.addEventListener('dragenter', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) document.body.classList.add('file-drag'); }, true);
+  for (const t of ['drop', 'dragend', 'mousemove', 'mousedown', 'keydown']) document.addEventListener(t, () => document.body.classList.remove('file-drag'), true);
   document.addEventListener('drop', e => {
     if (!e.dataTransfer || !e.dataTransfer.files.length) return;
     e.preventDefault();
@@ -3005,7 +3054,7 @@
      Esc か、ほかの場所をクリックすると閉じて、整形した表示に戻す。数式と図はここでは編集しない(ダブルクリックで数式エディタ・図エディタ)。
      読み取り専用のメモでは編集しない。
      元に戻す: 編集欄の中ではその編集欄の Ctrl+Z。閉じたあとは、プレビューでの変更を1回ずつ戻す(peUndo。メモを移ると消える) */
-  const PE_SKIP = 'a, img, .math, .diagram, sup.fnref, .fnback, .link-other, .note-link, .att-file, input, button, textarea, .alert-title, .footnotes, .att-missing, .toc';
+  const PE_SKIP = 'a, img, .math, .diagram, sup.fnref, .fnback, .link-other, .note-link, .att-file, input, button, textarea, .alert-title, .footnotes, .att-missing, .pdf-box, .toc';
   const peAllowed = () => S.mode === 'preview' && !!cur() && !isRO(cur()) && $('modal').hidden;
   // 何も書いていないメモのプレビューなら、「空のメモ」の表示(そうでなければ null)
   const peBlank = () => $('preview').querySelector(':scope > p.empty');
@@ -3024,10 +3073,12 @@
     pvShownId = cur().id;
     // フロントマターに marp: true と書いたメモは、スライドの形(16:9 の枠を縦に並べる)で見せる
     const slides = slidesOn(cur().text);
+    PdfView.park(pv);
     pv.innerHTML = md(cur().text, { lines: true, fm: true, slides: slides }) || '<p class="empty">' + esc(T('emptyNote')) + '</p>';
     applyDocOpts(pv, docOpts(cur().text), 'pv-h-');
     codeBlocks(pv);
     lastHydrate = hydrate(pv, cur().id);
+    PdfView.place(pv, cur().id);
     if (slides) markSlides(pv, lastHydrate);
     highlight(pv, S.qText);
     peApplyRO();
@@ -5312,7 +5363,8 @@
   /* メモを開く(最近見たメモ・リンク・戻る)。削除されていれば知らせる */
   async function openNoteById(id, missingKey) {
     if (!S.notes.some(n => n.id === id)) { toast(T(missingKey)); return; }
-    if (id === S.active) return;
+    if (id === S.active || !(await pdfLeave())) return;
+    PdfView.keep(null);
     if (S.mode === 'history') { stop(); S.mode = S.hbase; }
     closeModal();
     await select(id);

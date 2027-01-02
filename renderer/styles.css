@@ -556,6 +556,16 @@ li.pe-li { list-style: none; }
 .md a.att-file { display: inline-flex; align-items: center; gap: .35em; padding: 1px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--accent); text-decoration: none; cursor: pointer; }
 .md a.att-file::before { content: "📎"; font-size: .9em; }
 .md a.att-file:hover { background: var(--accent-soft); }
+/* その場に表示する PDF(pdfview.js)。中身(content box)を A4 縦の1ページの形にして、ビューアの上のボタンの列(56px)と、ページのまわりの余白・
+   スクロールバーの分を padding で足す。幅は、A4 が 100% で出る 794px まで。狭いときは、幅に合わせて高さも縮む。
+   大きさは読み込む前から決まるので、読み込んでも下の文は動かない */
+.md .pdf-box { display: block; position: relative; box-sizing: content-box; max-width: 794px; min-width: 260px; aspect-ratio: 210 / 297; padding: 66px 25px 0 0; margin: 6px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+.md .pdf-box iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; }
+.md .pdf-box.pdf-missing { aspect-ratio: auto; max-width: none; min-width: 0; padding: 4px 10px; color: var(--del-fg); font-size: 13px; }
+/* ファイルをドラッグしている間は、PDF の上にドロップしてもメモの添付になるように、枠を素通しにする */
+body.file-drag .pdf-box iframe { pointer-events: none; }
+/* プレビューを作り直す間、PDF の枠を置いておく所(display: none にすると、読み直しになる) */
+#pdfPark { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; }
 .att-missing { color: var(--del-fg); font-size: 13px; }
 .attstrip { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 16px; border-top: 1px solid var(--line); background: var(--surface-2); max-height: 9.5rem; overflow-y: auto; }
 .att-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 16rem; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 4px 10px 4px 4px; cursor: pointer; }

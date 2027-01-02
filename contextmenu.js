@@ -125,6 +125,7 @@ function tableItems(T, onTable, st, keys, platform) {
 }
 
 /* 添付の画像・ファイルを右クリックしたときのメニュー。actions は { copy, open, show, save, trash } のクリック時の処理。
+   PDF(編集できるメモのプレビュー)には、embed(ここに表示)か unembed(リンクに戻す)のどちらかがある。
    trash があるとき(編集画面とプレビュー。履歴の表示では出さない)だけ、最後に「ごみ箱に入れる…」を出す */
 function buildAttachTemplate(image, actions, lang) {
   const T = key => I18N.t(lang || 'ja', key);
@@ -140,6 +141,8 @@ function buildAttachTemplate(image, actions, lang) {
         { label: T('mOpenFile'), click: actions.open },
         { label: T('mShowFile'), click: actions.show }
       ];
+  if (actions.embed) items.push({ type: 'separator' }, { label: T('mPdfEmbed'), click: actions.embed });
+  if (actions.unembed) items.push({ type: 'separator' }, { label: T('mPdfLink'), click: actions.unembed });
   if (actions.trash) items.push({ type: 'separator' }, { label: T('mTrashAttach'), click: actions.trash });
   return items;
 }

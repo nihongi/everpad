@@ -4,7 +4,8 @@
  * EverPad の書き方に直す。EverPad の表示に Obsidian の書き方は足さない(取り込んだメモは、EverPad のふつうの書き方だけになる)。
  *
  *   ![[a.png]]・![[a.png|300]]・![説明|300](a.png)  →  添付の画像(![…](attach:…) か、大きさがあれば <img … width>)
- *   ![[資料.pdf]]・[[資料.pdf]]・[説明](資料.pdf)      →  添付のファイルへのリンク [資料.pdf](attach:…)
+ *   ![[資料.pdf]]・![説明](資料.pdf)                →  その場に表示する PDF ![資料.pdf](attach:…)
+ *   [[資料.pdf]]・[説明](資料.pdf)                    →  添付のファイルへのリンク [資料.pdf](attach:…)
  *   [[メモ]]・[[メモ#見出し|別名]]・![[メモ]]・[説明](メモ.md)  →  一緒に取り込んだメモへのリンク(メモができてから画面の側で
  *                                                         [文字](note:…) にする。一緒に取り込んでいなければ、ただの文字)
  *   > [!tip]- 題  →  > [!TIP] と、次の行に > **題**(Obsidian の種類を EverPad の5種類にまとめる。たたむ印 + - は外す)
@@ -271,6 +272,7 @@ function convert(text, mdFile, vault, opts) {
     ? '<img src="attach:' + id + '" alt="' + escAttr(alt) + '" width="' + size.w + '"' + (size.h ? ' height="' + size.h + '"' : '') + '>'
     : '![' + label(alt) + '](attach:' + id + ')';
   const fileLink = (id, text) => '[' + (label(text) || 'file') + '](attach:' + id + ')';
+  const fileEmbed = (id, p, text) => (/\.pdf$/i.test(p) ? '!' : '') + fileLink(id, text);   // PDF は、EverPad でもその場に表示する
   const noteLink = w => { links.push({ target: w.target, display: linkDisplay(w) }); return LINK + (links.length - 1) + LINK; };
   // 参照を、パスの部分と #… に分けて、%xx を戻す
   const refParts = ref => {
@@ -289,7 +291,7 @@ function convert(text, mdFile, vault, opts) {
     if (w.target && looksFile(w.target)) {
       const name = w.target.split('/').pop(), hit = find(w.target);
       if (hit && IMG.test(hit.p)) { const size = sizeOf(w.alias); return image(hit.id, size || !w.alias ? name : w.alias, size); }
-      if (hit) return fileLink(hit.id, w.alias && !sizeOf(w.alias) ? w.alias : name);
+      if (hit) return fileEmbed(hit.id, hit.p, w.alias && !sizeOf(w.alias) ? w.alias : name);
       missing.push(w.target);
       return w.alias && !sizeOf(w.alias) ? w.alias : name;
     }
@@ -320,7 +322,7 @@ function convert(text, mdFile, vault, opts) {
         const bar = alt.lastIndexOf('|');
         if (bar >= 0 && sizeOf(alt.slice(bar + 1))) { size = sizeOf(alt.slice(bar + 1)); a = alt.slice(0, bar); }
         else if (sizeOf(alt)) { size = sizeOf(alt); a = ''; }
-        return IMG.test(hit.p) ? image(hit.id, a.trim() || name, size) : fileLink(hit.id, a.trim() || name);
+        return IMG.test(hit.p) ? image(hit.id, a.trim() || name, size) : fileEmbed(hit.id, hit.p, a.trim() || name);
       })
       // [説明](パス): .md ならメモへのリンク、ほかのファイルなら添付へのリンク
       .replace(/(?<![!\]\\])\[([^\]\n]*)\]\(\s*(<[^>\n]*>|[^\s)]+)\s*\)/g, (m, text, ref) => {

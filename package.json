@@ -49,6 +49,7 @@
       "mdimages.js",
       "mdexport.js",
       "obsimport.js",
+      "pdfsave.js",
       "webimport.js",
       "ziplite.js",
       "build/icon.ico",

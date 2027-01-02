@@ -465,10 +465,12 @@ function inline(src) {
   // HTML: 許すタグだけを出して(ほかの書式の処理から守るため退避する)、ほかの文字はエスケープする
   const tags = [];
   s = htmlSafe(s, h => { tags.push(h); return HT_MARK + (tags.length - 1) + HT_MARK; });
-  // 添付: ![名前](attach:ID) は画像、[名前](attach:ID) はファイルへのリンク。ほかの書式の影響を受けないよう、いったん退避する
+  // 添付: ![名前](attach:ID) は画像、[名前](attach:ID) はファイルへのリンク。ほかの書式の影響を受けないよう、いったん退避する。
+  // ![名前](attach:ID.pdf) は、その場に表示する PDF。ここでは印(att-pdf)の付いたリンクにし、画面に出すときだけ pdfview.js が枠を足す(印刷・書き出しではリンクのまま)
   const atts = [];
   const keep = h => { atts.push(h); return '\u0002' + (atts.length - 1) + '\u0002'; };
-  s = s.replace(/!\[([^\]]*)\]\(attach:([0-9a-f]{16}(?:\.[a-z0-9]{1,8})?)\)/g, (m, alt, id) => keep('<img class="att-img" data-att="' + id + '" alt="' + alt + '" loading="lazy">'));
+  s = s.replace(/!\[([^\]]*)\]\(attach:([0-9a-f]{16}(?:\.[a-z0-9]{1,8})?)\)/g, (m, alt, id) => keep(isPdfName(id) ? '<a class="att-file att-pdf" href="#" data-att="' + id + '" title="' + alt + '">' + (emojiHtml(alt) || 'PDF') + '</a>'
+    : '<img class="att-img" data-att="' + id + '" alt="' + alt + '" loading="lazy">'));
   s = s.replace(/\[([^\]]+)\]\(attach:([0-9a-f]{16}(?:\.[a-z0-9]{1,8})?)\)/g, (m, t, id) => keep('<a class="att-file" href="#" data-att="' + id + '" title="' + t + '">' + emojiHtml(t) + '</a>'));
   // 他のメモへのリンク。参照先の題名や、削除されているかは、画面に出すときに app.js が付ける
   s = s.replace(NOTE_LINK_RE, (m, t, id) => keep('<a class="note-link" href="#" data-note="' + id + '">' + emojiHtml(t) + '</a>'));
@@ -1253,6 +1255,7 @@ function frontMatterHtml(fm, attr) {
 /* ---------- 添付 ---------- */
 const IMG_EXT = /\.(png|jpe?g|gif|webp|bmp|avif)$/i;
 const isImageName = name => IMG_EXT.test(name || '');
+const isPdfName = name => /\.pdf$/i.test(name || '');
 /* 本文に書く記法。名前に使えない文字(記法を壊すもの)は取り除く */
 function attachName(name) { return String(name || 'ファイル').replace(/[\[\]()|*_`<>\\\r\n\t]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'ファイル'; }
 function attachMarkup(name, fileId, image) { return (image ? '!' : '') + '[' + attachName(name) + '](attach:' + fileId + ')'; }
@@ -1268,7 +1271,7 @@ function attachRefs(text) {
     if (seen.has(id)) continue;
     seen.add(id);
     const alt = m[4] ? /\balt\s*=\s*"([^"]*)"/.exec(m[0]) : null;
-    out.push(m[4] ? { id: id, name: alt ? alt[1] : '', image: true } : { id: id, name: m[2], image: m[1] === '!' });
+    out.push(m[4] ? { id: id, name: alt ? alt[1] : '', image: true } : { id: id, name: m[2], image: m[1] === '!' && !isPdfName(id) });
   }
   return out;
 }
@@ -1288,6 +1291,27 @@ function removeAttachRefs(text, fileId) {
     out.push(rest);
   }
   return { text: count ? out.join('\n') : text, count: count };
+}
+
+/* 本文の中の添付 from へのリンクを、すべて to へのリンクにする(PDF を、書き込みの入ったものに置き換えるとき) */
+function replaceAttachId(text, from, to) {
+  return text.split('(attach:' + from + ')').join('(attach:' + to + ')');
+}
+
+/* 本文の中の PDF のリンク1つを、その場に表示する書き方(![名前](attach:ID.pdf))か、ファイルへのリンク([名前](attach:ID.pdf))に変える。
+   from〜to の行の中の、同じ PDF の nth 番目(0 から)。コード表記の中などで番号が合わないときは、その範囲で変えられる最初のもの。
+   変えるものが無ければ null */
+function setPdfEmbed(text, fileId, on, from, to, nth) {
+  const lines = text.split('\n'), re = new RegExp('(!?)(\\[[^\\[\\]\\n]*\\]\\(attach:' + escRe(fileId) + '\\))', 'g');
+  const found = [];
+  for (let i = Math.max(0, from || 0); i < Math.min(lines.length, to == null ? lines.length : to); i++) {
+    for (const m of lines[i].matchAll(re)) found.push({ line: i, at: m.index, on: m[1] === '!', mark: m[1], rest: m[2] });
+  }
+  const hit = found[nth] && found[nth].on !== on ? found[nth] : found.find(f => f.on !== on);
+  if (!hit) return null;
+  const l = lines[hit.line];
+  lines[hit.line] = l.slice(0, hit.at) + (on ? '!' : '') + hit.rest + l.slice(hit.at + hit.mark.length + hit.rest.length);
+  return lines.join('\n');
 }
 
 /* 項目の続き: 項目より字下げした行のかたまりを、lines[j] から集める。字下げを外した行(行の数は元と同じ)と、終わりの次の行を返す。
@@ -2550,5 +2574,5 @@ function diagramInsert(text, after, src) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { emojiText, inlineDollars, mathBlock, splitRaw, isDelim, FENCE_OPEN, FENCE_OPEN_RE, fenceCloses, htmlBlockStart, listCont, footnoteDefs, BLOCK_START_RE, ESCAPE_RE, HTML_TOKEN_RE, NOTE_LINK_RE, obsNoteLinks, tableCaption, tableGrid, tableAnchor, tableSpan, tableNav, splitRow, diagramNorm, diagramFence, diagramBlock, diagramLines, diagramReplace, diagramInsert, inlineMathSpans, blockRanges, mathBlockParts, mathAt, mathInBlock, mathInline, mathInsert, mathReplace, emptyBraceAt, blockInsert, tableRowParse, tableRowBuild, tableAt, tableCell, tableEdit, tableInsert, tableInsertAfter, tableCaret, tableCellPos, caretFromRendered, cellEscape, cellLines, chunkLines, historyCounter, joinPieces, pieceSpans, emojiSuggest, emojiQueryAt, setMdLang, newlineEdit, indentEdit, tabEdit, inFenceAt, changeEnd, macKeys, esc, applyOp, ChunkText, makeOp, textAt, inline, md, slidesOn, lineToY, yToLine, anchorAt, escRe, matchRanges, markPieces, diffLines, snippetOf, searchLatest, searchHistory, cursorInfo, selectionInfo, textStats, formatLines, inlineFormat, noteLinkAt, linkText, pushRecent, SEARCH_HIST_MAX, pushSearch, searchSuggest, headingSlug, titleOf, titleLong, TITLE_MAX, frontMatter, frontMatterLines, frontMatterInsert, tagsOf, fmScalar, fmItems, fmText, docMeta, titleBlockHtml, docOpts, pageSizeCss, tocHtml, tagKey, tagHit, hasTags, parseQuery, tagFilter, hasTagQuery, tagTypingAt, tagSuggest, tagToken, fmKeySpans, searchRanges, isImageName, attachName, attachMarkup, attachRefs, removeAttachRefs, buildRe, expandRepl, findAll, findFrom, replaceAllText };
+  module.exports = { isPdfName, setPdfEmbed, replaceAttachId, emojiText, inlineDollars, mathBlock, splitRaw, isDelim, FENCE_OPEN, FENCE_OPEN_RE, fenceCloses, htmlBlockStart, listCont, footnoteDefs, BLOCK_START_RE, ESCAPE_RE, HTML_TOKEN_RE, NOTE_LINK_RE, obsNoteLinks, tableCaption, tableGrid, tableAnchor, tableSpan, tableNav, splitRow, diagramNorm, diagramFence, diagramBlock, diagramLines, diagramReplace, diagramInsert, inlineMathSpans, blockRanges, mathBlockParts, mathAt, mathInBlock, mathInline, mathInsert, mathReplace, emptyBraceAt, blockInsert, tableRowParse, tableRowBuild, tableAt, tableCell, tableEdit, tableInsert, tableInsertAfter, tableCaret, tableCellPos, caretFromRendered, cellEscape, cellLines, chunkLines, historyCounter, joinPieces, pieceSpans, emojiSuggest, emojiQueryAt, setMdLang, newlineEdit, indentEdit, tabEdit, inFenceAt, changeEnd, macKeys, esc, applyOp, ChunkText, makeOp, textAt, inline, md, slidesOn, lineToY, yToLine, anchorAt, escRe, matchRanges, markPieces, diffLines, snippetOf, searchLatest, searchHistory, cursorInfo, selectionInfo, textStats, formatLines, inlineFormat, noteLinkAt, linkText, pushRecent, SEARCH_HIST_MAX, pushSearch, searchSuggest, headingSlug, titleOf, titleLong, TITLE_MAX, frontMatter, frontMatterLines, frontMatterInsert, tagsOf, fmScalar, fmItems, fmText, docMeta, titleBlockHtml, docOpts, pageSizeCss, tocHtml, tagKey, tagHit, hasTags, parseQuery, tagFilter, hasTagQuery, tagTypingAt, tagSuggest, tagToken, fmKeySpans, searchRanges, isImageName, attachName, attachMarkup, attachRefs, removeAttachRefs, buildRe, expandRepl, findAll, findFrom, replaceAllText };
 }

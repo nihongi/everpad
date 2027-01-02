@@ -56,7 +56,7 @@ test('Obsidian の取り込み: ![[…]] の画像・ファイルを、保管庫
     assert.ok(b.includes('![Pasted image 1.png](attach:' + ids['Pasted image 1.png'] + ')'), b);
     assert.ok(b.includes('<img src="attach:' + ids['assets/chart.png'] + '" alt="chart.png" width="300">'), b);
     assert.ok(b.includes('width="200" height="100">'), b);
-    assert.ok(b.includes('[資料.pdf](attach:' + ids['assets/資料.pdf'] + ') [資料](attach:'), b);
+    assert.ok(b.includes(' ![資料.pdf](attach:' + ids['assets/資料.pdf'] + ') [資料](attach:'), b);   // 埋め込んだ PDF は、その場に表示する
     // . で始まるフォルダ(.trash)は探さない。見つからないファイルは名前の文字にする
     assert.ok(/ gone\.png$/.test(b), b);
     // EverPad の表示で、添付の画像になる

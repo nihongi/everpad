@@ -52,13 +52,14 @@ test('MySQLダンプの読み取り(エスケープ・引用符・複数行)', (
 });
 
 test('--read-only: すべて、または指定したパッドだけを読み取り専用で取り込む', () => {
-  const fs = require('fs'), os = require('os'), path = require('path');
+  const fs = require('fs'), path = require('path');
   const { importDump } = require('../tools/import-etherpad');
+  const { testTmp } = require('../tools/testtmp');
   const { Store } = require('../store');
   const sqlStr = v => "'" + JSON.stringify(v).replace(/\\/g, '\\\\') + "'";   // ダンプでは \ を \\ にする
   const padRow = (name, text, ts) => "('pad:" + name + "'," + sqlStr({ head: 0, pool: { numToAttrib: {} }, atext: { text: text + '\n' } }) + '),'
     + "('pad:" + name + ":revs:0'," + sqlStr({ changeset: 'Z:1>' + text.length.toString(36) + '+' + text.length.toString(36) + '$' + text, meta: { timestamp: ts } }) + ')';
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'everpad-ep-'));
+  const dir = testTmp('everpad-ep-');
   const dump = path.join(dir, 'dump.sql');
   fs.writeFileSync(dump, 'INSERT INTO `store` VALUES ' + padRow('alpha', 'aaa', 1700000000000) + ',' + padRow('beta', 'bbb', 1700000001000) + ';\n');
   const heads = out => fs.readdirSync(out).filter(f => f.endsWith('.jsonl')).map(f => JSON.parse(fs.readFileSync(path.join(out, f), 'utf8').split('\n')[0]));

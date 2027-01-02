@@ -2,12 +2,12 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const { Store, validId, validFileId, MAX_ATTACH, parseLog, applyWire } = require('../store');
 const core = require('../renderer/core');
+const { testTmp } = require('../tools/testtmp');
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'everpad-'));
+const tmp = () => testTmp('everpad-store-');
 const fresh = () => { const s = new Store(path.join(tmp(), 'sub', 'notes')); s.init(); return s; };
 
 test('保存先フォルダを作る(深い階層でも)', () => {

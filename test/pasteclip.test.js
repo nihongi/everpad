@@ -3,18 +3,18 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { officeClipPath } = require('../pasteclip');
 const I18N = require('../renderer/i18n');
+const { testTmp } = require('../tools/testtmp');
 
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n');
 const url = p => pathToFileURL(p).href;
 
 test('Word・Excel の一時ファイル: 一時フォルダの msohtmlclip…\\01\\clip_image… の画像だけを読む', () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'everpad-clip-'));
+  const tmpDir = testTmp('everpad-clip-');
   const clipDir = path.join(tmpDir, 'msohtmlclip1', '01');
   fs.mkdirSync(clipDir, { recursive: true });
   const ok = path.join(clipDir, 'clip_image002.png');
@@ -25,7 +25,7 @@ test('Word・Excel の一時ファイル: 一時フォルダの msohtmlclip…\\
     path.join(tmpDir, 'other', '01', 'clip_image005.png'), path.join(clipDir, 'clip_image009.png')];
   for (const f of bad.slice(0, 4)) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, 'x'); }
   for (const f of bad) assert.strictEqual(officeClipPath(url(f), tmpDir), null, f);
-  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'everpad-out-'));
+  const outside = testTmp('everpad-out-');
   const od = path.join(outside, 'msohtmlclip1', '01'); fs.mkdirSync(od, { recursive: true });
   fs.writeFileSync(path.join(od, 'clip_image001.png'), 'x');
   assert.strictEqual(officeClipPath(url(path.join(od, 'clip_image001.png')), clipDir), null, '一時フォルダの外');

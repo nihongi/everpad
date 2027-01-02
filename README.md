@@ -296,6 +296,15 @@ On macOS, Ctrl becomes ⌘, and some keys are different (see "macOS and Linux (u
 - In the Text view, paste a copied image (such as a screenshot), drag and drop a file onto the window, or choose a file with the Attach button. `![name](attach:…)` (image) or `[name](attach:…)` (file) is inserted at the cursor, and is shown as an image or a file link in the preview and in the history's Markdown view. Pasting inside a table row puts the attachment in that cell (several attachments line up side by side). In the preview, paste or drop into the part or table cell you are editing to insert at the cursor; with nothing being edited, a dropped file is added before the part you drop it on (upper half) or after it (lower half), in the same way as dropped links, and the Attach button adds it at the end of the note. Clicking an image or link opens it; executables and similar files are not opened, but shown in their folder instead.
 - **Image size**: the preview shows an image at its own size (one image pixel per pixel of the page), and shrinks it to the width of the preview when it is wider. A tall image is shrunk to at most 70% of the window height (40% in a table cell, and 40% of the slide width in a slide). The proportions are always kept. Printing, PDF, HTML and MHTML follow the same rules (for printing and PDF, the page height takes the place of the window height). A screenshot taken on a display scaled to 125% or 150% is therefore shown larger than it looked on the screen.
 - To choose the size, write the image as HTML with a width: `<img src="attach:…" width="300">` (pixels) or `width="50%"` (of the preview width), where `attach:…` is the same as in `![name](attach:…)`. With only a width, the proportions are kept, and the image is still shrunk to fit the width and height limits above. Word and LaTeX exports do not use this width: they insert the image at its own size, shrunk to fit the text width and the page height. AsciiDoc exports insert images without a size. PowerPoint exports place each image at the size it has in the slide.
+- **Showing a PDF in the note**: an attached PDF is a link at first. Right-click it in the preview and choose "Show Here" to show the PDF itself below the link; "Show as a Link" changes it back. This adds or removes the `!` before the link: `![name](attach:….pdf)` shows the PDF, `[name](attach:….pdf)` is a link.
+  - The PDF appears in the preview and in the history's Markdown view, in the PDF viewer that is part of EverPad. You can turn pages, zoom, show the page thumbnails, save a copy and print the PDF there. It keeps its page while you edit the note.
+  - The viewer is as wide as an A4 page at 100% (narrower when the preview is narrower) and tall enough for one whole A4 page in portrait.
+  - To keep what you draw on the PDF with the viewer's pen, press the viewer's download button and choose "With your changes". Then choose one of these:
+    - **Replace PDF in Note**: the PDF in the note becomes the one with your marks. This is one edit, so it can be undone, and the history of the note still shows the previous PDF. Each time you do this, one more PDF file is kept in the note's `.files` folder.
+    - **Save as Another File…**: choose a folder and a name. The PDF in the note does not change. This is the only choice in the history and in read-only notes, and EverPad tells you why before asking for the folder.
+  - If the PDF has marks that are not saved, EverPad asks before it opens another note or closes.
+  - Clicking a web link in the PDF opens it in your default browser. The PDF itself cannot connect to the internet.
+  - Slides, printouts and exported files show only the name of the PDF. To print the PDF, use the viewer's print button.
 - The files are kept in the note's `.files` folder. **Removing an attachment from the text does not delete the file, so that older versions in the history can still show it.** Identical files are stored only once. The size limit is 50 MB per file.
 - To delete an attachment, right-click it in the attachment list below the Text view (or the image in the preview) and choose "Move to Recycle Bin…". After a confirmation, the file goes to the Recycle Bin and the links to it are removed from the text in one edit, which Undo (`Ctrl+Z`) brings back. Restoring the file from the Recycle Bin makes it show again. Past versions that use it show "(Image not found)". Attachments are also moved to the Recycle Bin when no version uses them any more after deleting old history (see "Views and history").
 - You may freely edit the "name" part before `attach:` (avoid `|`, `[` and `]`). When you copy an attachment (in the preview, or its syntax in the Text view) and paste it into another note, the file is copied too (see "Pasting formatted text"). Attachment syntax written by hand or copied from outside EverPad does not bring the file; paste the file again instead.
@@ -331,7 +340,7 @@ On macOS, Ctrl becomes ⌘, and some keys are different (see "macOS and Linux (u
 - The encoding is detected automatically: UTF-8 (with or without BOM), UTF-16, Shift_JIS, EUC-JP and ISO-2022-JP. Line breaks are converted to LF. Files larger than 10 MB, files that are not text, and files with data that cannot be read as text are not imported; the reason is shown, including where the unreadable data is (for example, "Read as Shift_JIS, line 12, character 5 … (0x82 0xFF)").
 - Images that a Markdown file refers to with a relative path (`![…](images/a.png)` or `<img src="images/a.png">`) and that are in the same folder as the file or below it are imported as attachments of the new note, and the references are changed to point to them (as with a README with screenshots). Images elsewhere (`../`, other drives) and images on the web are left as they are; references in code are not changed.
 - Files inside an Obsidian vault (a folder with a `.obsidian` folder in it or above it) are imported with Obsidian-only syntax rewritten into EverPad syntax (the message at the end says "Obsidian syntax was converted to EverPad syntax."). Files outside a vault are imported as before. To import a whole vault, see "Importing from Obsidian". What is rewritten:
-  - Images and files: `![[a.png]]`, `![[a.png|300]]` (width), `![caption|300](a.png)`, `![[Document.pdf]]` and so on. They are imported as attachments wherever they are in the vault (also when written with `../` or by file name only). Folders whose names start with `.` (such as `.obsidian` and `.trash`) and files outside the vault are not imported.
+  - Images and files: `![[a.png]]`, `![[a.png|300]]` (width), `![caption|300](a.png)`, `![[Document.pdf]]` and so on. They are imported as attachments wherever they are in the vault (also when written with `../` or by file name only). A PDF embedded with `![[…]]` is shown in the note, as in Obsidian. Folders whose names start with `.` (such as `.obsidian` and `.trash`) and files outside the vault are not imported.
   - Links to notes, `[[Note]]`, `[[Note#Heading|Alias]]` and `[text](Note.md)`: a link to the EverPad note if that note was imported at the same time, otherwise just the text (the alias, if any). An embedded note, `![[Note]]`, also becomes a link. To keep the links between notes in a vault, select the files together and import them at once.
   - Callouts such as `> [!tip]- Title`: an EverPad alert (Note, Tip, Important, Warning or Caution). The title becomes a bold first line in the alert, and the fold markers `+` and `-` are removed.
   - `==highlight==` becomes `<mark>highlight</mark>`, `%%comment%%` becomes `<!-- comment -->` (hidden in the preview), and an inline footnote `^[…]` becomes an ordinary footnote. A block ID at the end of a line (`^abc123`) is removed.
@@ -495,7 +504,7 @@ A web page you have open in the browser can become a note with its images. First
 | Math | `$E = mc^2$` (in text), `$$` lines around a formula (on its own line), `\ce{H2O}` (chemistry) |
 | Diagrams | ```` ```mermaid ```` code block with [Mermaid](https://mermaid.js.org/) syntax |
 | Links to notes | `[text](note:note ID)`, inserted with `Ctrl+K` |
-| Attachments | `![name](attach:…)` (image), `[name](attach:…)` (file), inserted automatically |
+| Attachments | `![name](attach:…)` (image), `[name](attach:…)` (file), inserted automatically. `![name](attach:….pdf)` shows a PDF in the note |
 
 Unlike some other Markdown, a line break inside a paragraph is shown as a line break, and only attached images are displayed. HTML written in a note is shown as on GitHub, limited to tags and attributes that only change how the text looks (such as `<p align="center">`, `<img>`, `<br>`, `<b>`, `<kbd>`, `<details>` and tables): scripts, styles and event handlers are removed, and HTML comments are not shown. An image in HTML is shown only when it is an attachment; an image on the web becomes a link, because EverPad does not connect to the internet. `<img src="attach:…" width="300">` shows an attached image at a size you choose (see "Images and attachments").
 
@@ -607,7 +616,7 @@ node tools/import-evernote.js <en_backup.db> <output folder> [--notebooks=tag|fo
 - The first line is the title as a heading (`# Title`). Evernote tags go into front matter `tags` (search with `tag:name`), and the address of a web clip into `source`.
 - `--notebooks=tag` (the default) puts every note in the output folder and adds the notebook name as a tag (`stack/notebook` if the notebook is in a stack, so `tag:stack` finds the notes of all its notebooks). `--notebooks=folder` makes one folder per notebook, which you can add as separate data folders. `--notebooks=none` puts every note in the output folder without the notebook. `"` is removed from tag names, because it cannot be written in `tag:"…"`.
 - The text is converted to Markdown the same way as pasting formatted text: headings, bold, italic, strikethrough, lists, links, tables (with merged cells) and code blocks are kept; colors, highlighting, font sizes, fonts, underline and indentation are removed. Centered and right-aligned paragraphs, superscript and subscript, and the size of images shown smaller than their real size are kept with the HTML that notes can contain (`<div align="center">`, `<sup>`, `<sub>`, `<img src="attach:…" width="…">`; see "Markdown syntax"). Use `--no-html` to write Markdown only (these are then removed). Tables inside tables (often used for the layout of web clips) cannot be written in Markdown, so the inner tables become text, and web clips may look quite different from the page. Evernote check boxes become ☐ and ☑, and encrypted text is not converted.
-- Attachments are added to the note where they appear: images are shown, and other files (PDF and so on) are added as files. Attachments the text does not show (including those in hidden parts of a web clip) are listed at the end of the note. Images on the web become links, because EverPad does not connect to the internet. References to attachments that are not in the backup are removed (the map below shows how many). Text recognized in images and PDFs by Evernote is not imported, so search finds only the text of the notes.
+- Attachments are added to the note where they appear: images and PDFs are shown in place (right-click a PDF to turn it back into a link), and other files are added as files. Attachments the text does not show (including those in hidden parts of a web clip) are listed at the end of the note, where PDFs stay links. Images on the web become links, because EverPad does not connect to the internet. References to attachments that are not in the backup are removed (the map below shows how many). Text recognized in images and PDFs by Evernote is not imported, so search finds only the text of the notes.
 - Links between notes (`evernote:///view/…` from "Copy note link", and `https://www.evernote.com/…` links that contain the note's GUID) become links to the imported note (`[text](note:ID)`), including links to notes imported later. When the link text differs from the title of the linked note (for example, because the note was renamed), the title follows in parentheses: `[here](note:ID) (→ Title)`. A link to a note that is not imported (deleted, in the trash, or not in the backup) keeps its text with "(→ 見つからないノート)" for app links, and stays a web link for `https://` links; the map below shows how many. The backup has each note's GUID, so links are matched exactly, not by title (ENEX files do not have the GUID).
 - Notes in the trash are not imported. Links in web clips whose `&` was escaped twice (`&amp;amp;`) are repaired.
 - A table of titles, notebooks and note IDs, with the number of attachments and anything to check, is written to `evernote-import-map.csv` (remove it from the folder you copy, or leave it; EverPad ignores it). `--read-only` imports every note as read-only. An unknown option stops the script with the usage message.
@@ -725,12 +734,13 @@ datalock.js      The marker file that lets only one EverPad edit a data folder, 
 textcodec.js     Detecting the encoding of imported text files (testable without Electron)
 webimport.js     Reading web pages saved in the browser (MHTML and HTML) and taking out their images (testable without Electron)
 obsimport.js     Rewriting Obsidian-only syntax and finding images and files in the vault when importing from an Obsidian vault (testable without Electron)
+pdfsave.js       Saving a PDF with the marks drawn in the built-in PDF viewer (testable without Electron)
 pasteclip.js     Checking the temporary image files that Word and Excel copy, before they are added as attachments (testable without Electron)
 archive.js       EverPad archives: building, checking and reading (testable without Electron)
 ziplite.js       Minimal ZIP reading and writing for archives, using Node.js zlib (testable without Electron)
 sendto.js        The "Send to" shortcut and reading files passed at startup (testable without Electron)
 renderer/        The UI (index.html / styles.css / app.js), the history, Markdown and search logic (core.js), the bookmark tree (bmtree.js), the English and Japanese texts (i18n.js), Mermaid diagrams (diagram.js),
-                 turning pasted formatted text (HTML) into Markdown (htmlmd.js), turning saved web pages into notes (webpage.js),
+                 turning pasted formatted text (HTML) into Markdown (htmlmd.js), turning saved web pages into notes (webpage.js), showing attached PDFs in the note (pdfview.js),
                  the emoji list for emoji shortcodes (emoji.js, made from gemoji by tools/make-emoji.js),
                  and the Markdown Guide window (help.html / help.css / help.js / help-content.js)
 tools/           The Etherpad import tool (import-etherpad.js), the Evernote import tool (import-evernote.js and evernote-dump.py), the Obsidian import tool (import-obsidian.js), the script that copies KaTeX into renderer/vendor/katex (vendor-katex.js),
@@ -738,7 +748,7 @@ tools/           The Etherpad import tool (import-etherpad.js), the Evernote imp
                  the script that makes the Microsoft Store icons (make-store-assets.js), the script that makes renderer/emoji.js from gemoji (make-emoji.js),
                  the script that makes the portable exe unpack to a folder of its own for each launch (portable-unpack.js; runs before npm run dist),
                  the script that makes the README images in docs/images from sample notes (make-readme-media.js; needs ffmpeg),
-                 a helper that starts the app under development with sample notes in a temporary folder and drives it from a script, to check how the screens behave (devdrive.js),
+                 a helper that starts the app under development with sample notes in a temporary folder and drives it from a script, to check how the screens behave (devdrive.js), the temporary folders of the automated tests, removed when the tests end (testtmp.js),
                  and the Windows startup checks used by GitHub Actions (ci-smoke-windows.ps1, ci-smoke-store.ps1)
 renderer/vendor/katex/  KaTeX for math (copied from node_modules automatically before npm start and npm run dist; not stored in Git)
 renderer/vendor/mermaid/  Mermaid for diagrams (copied the same way as KaTeX; not stored in Git)
@@ -1070,6 +1080,15 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
 - 「テキスト」表示で、コピーした画像(スクリーンショットなど)を貼り付けるか、ファイルをウィンドウへドラッグ&ドロップするか、「添付」ボタンでファイルを選びます。カーソルの位置に `![名前](attach:…)`(画像)や `[名前](attach:…)`(ファイル)が入り、プレビューと履歴の「Markdown表示」で画像やファイルへのリンクとして表示されます。表の行の中に貼ると、そのセルに入ります(複数のときは横に並びます)。プレビューでも、編集している部分や表のセルに貼り付けるかドラッグ&ドロップすると、カーソルの位置に入ります。編集していないときは、リンクと同じく、ドロップした部分の上半分なら前に、下半分なら次に入り、「添付」ボタンではメモの最後に入ります。画像やリンクをクリックすると開きます。実行ファイルなどは開かず、保存先のフォルダで場所を示します。
 - **画像の大きさ**: プレビューでは、画像を元の大きさ(画像の1ピクセルを画面の1ピクセル)で表示し、プレビューの幅より広いときは幅に合わせて縮めます。縦に長い画像は、高さをウィンドウの高さの7割まで(表のセルの中では4割まで、スライドの中ではスライドの幅の4割まで)に縮めます。どの場合も縦横の比は変えません。印刷・PDF・HTML・MHTML も同じ決まりです(印刷と PDF では、ウィンドウの高さの代わりにページの高さ)。そのため、表示を 125% や 150% に拡大している画面で撮ったスクリーンショットは、画面で見ていたより大きく表示されます。
 - 大きさを決めるときは、画像を幅つきの HTML で書きます。`<img src="attach:…" width="300">`(ピクセル)か `width="50%"`(プレビューの幅に対する割合)です。`attach:…` の部分は、`![名前](attach:…)` の括弧の中と同じです。幅だけを書けば縦横の比はそのままで、上の幅と高さの上限も超えないように縮めます。Word 文書と LaTeX への書き出しでは、この幅は使わず、元の大きさで入れて、本文の幅とページの高さに収まるように縮めます。AsciiDoc では、大きさを書かずに入れます。PowerPoint では、スライドの表示と同じ大きさで置きます。
+- **PDF をその場に表示する**: 添付した PDF は、はじめはリンクになります。プレビューで PDF のリンクを右クリックして「ここに表示」を選ぶと、リンクの下に PDF の中身を表示します。「リンクに戻す」で元に戻ります。本文では、リンクの前の `!` を付け外ししています。`![名前](attach:….pdf)` は PDF をその場に表示し、`[名前](attach:….pdf)` はリンクになります。
+  - プレビューと、履歴の「Markdown表示」で、EverPad に入っている PDF ビューアを使って表示します。ページの移動、拡大と縮小、ページの一覧、コピーの保存、PDF の印刷ができます。メモを編集しても、見ていたページのままです。
+  - 表示する横幅は、A4 縦のページが 100% で収まる大きさまでです(プレビューが狭いときは、それに合わせて縮みます)。縦は、A4 縦の1ページ全体が入る高さです。
+  - ビューアのペンで PDF に書き込んだものを残すには、ビューアのダウンロードのボタンを押して「With your changes」(書き込みを含める)を選びます。続けて、保存のしかたを選びます。
+    - 「メモの PDF を置き換える」: メモの PDF が、書き込みの入ったものになります。1回の編集なので「元に戻す」で戻せ、メモの履歴では前の PDF を見られます。置き換えるたびに、メモの `.files` フォルダの PDF が1つ増えます。
+    - 「別のファイルに保存…」: フォルダと名前を選んで保存します。メモの PDF は変わりません。履歴の表示と読み取り専用のメモでは、こちらだけです(フォルダを選ぶ前に、その理由を表示します)。
+  - 保存していない書き込みがあるときは、別のメモを開く前や EverPad を閉じる前に確かめます。
+  - PDF の中の Web のリンクを押すと、いつものブラウザで開きます。PDF がインターネットに接続することはありません。
+  - スライド・印刷・書き出したファイルには、PDF の名前だけが出ます。PDF を印刷するときは、ビューアの印刷のボタンを使ってください。
 - ファイルの実体は、そのメモの `.files` フォルダに保存されます。**本文から消しても、履歴の古い版で見られるように、ファイルは削除しません。** 同じ内容のファイルは1つだけ保存します。1ファイル 50MB までです。
 - 添付を削除するときは、「テキスト」表示の下の添付の一覧(またはプレビューの画像)を右クリックして「ごみ箱に入れる…」を選びます。確認のあと、ファイルをごみ箱に入れ、本文からその添付へのリンクを1回の編集で消します。リンクは「元に戻す」(`Ctrl+Z`)で戻せ、ファイルをごみ箱から元に戻すと、また表示されます。その添付を使っている過去の版では「(画像が見つかりません)」と表示されます。古い履歴を削除して、どの版にも出てこなくなった添付も、ごみ箱に入れます(「表示と履歴」を見てください)。
 - `attach:` の前の「名前」の部分は自由に書き換えられます(`|`、`[`、`]` は使わないでください)。添付を(プレビューでも、「テキスト」表示の書き方のままでも)コピーして別のメモに貼ると、ファイルもコピーします(「整形された文書の貼り付け」を見てください)。手で書いた添付の書き方や、EverPad の外からコピーした書き方では、ファイルは来ないので、ファイルを貼り付け直してください。
@@ -1105,7 +1124,7 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
 - 文字コードは自動で見分けます(UTF-8(BOM あり・なし)、UTF-16、Shift_JIS、EUC-JP、ISO-2022-JP)。改行は LF にそろえます。10MB を超えるファイル、テキストでないファイル、文字として読めないデータを含むファイルは取り込まず、理由を表示します。読めないデータがあるときは「Shift_JIS として 12行目の 5文字目…(0x82 0xFF)」のように場所も示します。
 - Markdown のファイルが相対パスで指している画像(`![…](images/a.png)` や `<img src="images/a.png">`)のうち、そのファイルと同じフォルダかその下にあるものは、新しいメモの添付として取り込み、参照もその添付に書き換えます(スクリーンショット入りの README など)。ほかの場所(`../` や別のドライブ)の画像と Web 上の画像はそのまま残し、コードの中の参照は書き換えません。
 - Obsidian の保管庫(そのフォルダか上のフォルダに `.obsidian` フォルダがあるフォルダ)の中のファイルは、Obsidian だけの書き方も EverPad の書き方に直して取り込みます(取り込み終わりの知らせに「Obsidian の書き方は、EverPad の書き方に直しました。」と出ます)。保管庫の外のファイルは、これまでどおりです。保管庫を丸ごと取り込むときは、「Obsidian からの取り込み」を見てください。直すのは次のものです。
-  - 画像とファイル: `![[a.png]]`・`![[a.png|300]]`(幅)・`![説明|300](a.png)`・`![[資料.pdf]]` など。保管庫の中のどこにあっても(`../` で指すものや、ファイル名だけで書いたものも)、添付として取り込みます。`.obsidian` や `.trash` など `.` で始まるフォルダと、保管庫の外のファイルは取り込みません。
+  - 画像とファイル: `![[a.png]]`・`![[a.png|300]]`(幅)・`![説明|300](a.png)`・`![[資料.pdf]]` など。保管庫の中のどこにあっても(`../` で指すものや、ファイル名だけで書いたものも)、添付として取り込みます。`![[…]]` で埋め込んだ PDF は、Obsidian と同じくその場に表示します。`.obsidian` や `.trash` など `.` で始まるフォルダと、保管庫の外のファイルは取り込みません。
   - メモへのリンク `[[メモ名]]`・`[[メモ名#見出し|別名]]`・`[文字](メモ名.md)`: 行き先のメモを一緒に取り込んだときは EverPad のメモへのリンクに、そうでなければ文字(別名があれば別名)にします。別のメモの埋め込み `![[メモ名]]` もリンクにします。保管庫のメモどうしのリンクを保つには、ファイルをまとめて選んで、一度にインポートしてください。
   - コールアウト `> [!tip]- 題` など: EverPad の注意書き(注記・ヒント・重要・警告・注意)にします。題は注意書きの1行目に太字で入れ、たたむ印の `+`・`-` は外します。
   - `==強調==` は `<mark>強調</mark>` に、`%%コメント%%` は `<!-- コメント -->`(プレビューでは見えません)に、文中の脚注 `^[…]` はふつうの脚注にします。行末の `^abc123`(ブロックの目印)は外します。
@@ -1269,7 +1288,7 @@ macOS では Ctrl が ⌘ になり、いくつかのキーが違います(「ma
 | 数式 | `$E = mc^2$`(文中)、`$$` だけの行で前後を囲む(独立した行)、`\ce{H2O}`(化学式) |
 | 図 | ```` ```mermaid ```` のコードブロックに [Mermaid](https://mermaid.js.org/) の書き方で書く |
 | 他のメモへのリンク | `[表示する文字](note:メモID)`。`Ctrl+K` で挿入できます |
-| 添付 | `![名前](attach:…)`(画像)、`[名前](attach:…)`(ファイル)。添付すると自動で書かれます |
+| 添付 | `![名前](attach:…)`(画像)、`[名前](attach:…)`(ファイル)。添付すると自動で書かれます。`![名前](attach:….pdf)` は PDF をその場に表示します |
 
 一般的な Markdown と違い、段落の中の改行はそのまま改行になり、画像は添付したものだけが表示されます。メモに書いた HTML は、見た目を変えるだけのタグと属性(`<p align="center">`・`<img>`・`<br>`・`<b>`・`<kbd>`・`<details>`・表など)に限って、GitHub と同じように表示します。スクリプト・スタイル・イベントの指定は取り除き、HTML のコメントは表示しません。HTML の中の画像は、添付のものだけを表示します。Web 上の画像は、EverPad がインターネットに接続しないので、リンクになります。`<img src="attach:…" width="300">` と書くと、添付の画像を決めた大きさで表示できます(「画像・ファイルの添付」を参照)。
 
@@ -1381,7 +1400,7 @@ node tools/import-evernote.js <en_backup.db> <出力フォルダ> [--notebooks=t
 - 1行目は、題名の見出し(`# 題名`)です。Evernote のタグはフロントマターの `tags` に(`tag:名前` で探せます)、Web クリップの元のアドレスは `source` に書きます。
 - `--notebooks=tag`(デフォルト)は、すべてのメモを出力フォルダに入れ、ノートブックの名前をタグにします(スタックに入っているノートブックは `スタック/ノートブック` にするので、`tag:スタック` で、その中のノートブックのメモをまとめて探せます)。`--notebooks=folder` は、ノートブックごとにフォルダを分けます(それぞれを別の保存先にできます)。`--notebooks=none` は、すべてのメモを出力フォルダに入れ、ノートブックのことは残しません。タグの名前の `"` は、`tag:"…"` に書けないので外します。
 - 本文は、整形された文書の貼り付けと同じやり方で Markdown にします。見出し・太字・斜体・取り消し線・リスト・リンク・表(結合したセルも)・コードブロックは残り、文字の色・蛍光ペン・文字の大きさ・フォント・下線・字下げは外れます。中央揃え・右揃えの段落、上付き・下付き、元の大きさより小さく表示していた画像の大きさは、メモに書ける HTML(`<div align="center">`・`<sup>`・`<sub>`・`<img src="attach:…" width="…">`。「Markdown の書き方」を参照)で残します。`--no-html` を付けると Markdown だけで書きます(これらは外れます)。表の中の表(Web クリップの組み方によく使われています)は Markdown で書けないので、内側の表は文字として並び、Web クリップは元のページとかなり違って見えることがあります。Evernote のチェックボックスは ☐・☑ にし、暗号化した文は変換しません。
-- 添付は、本文の中の、その場所に入れます。画像は表示し、ほかのファイル(PDF など)はファイルとして添付します。本文に出てこない添付(Web クリップの隠した部分の中のものも)は、メモの最後に並べます。Web 上の画像は、EverPad がインターネットに接続しないので、リンクになります。バックアップに無い添付の参照は、本文から外します(下の対応表に数が出ます)。Evernote が画像や PDF の中から読み取った文字は取り込まないので、検索で当たるのはメモの本文の文字だけです。
+- 添付は、本文の中の、その場所に入れます。画像と PDF はその場に表示し(PDF は、右クリックでリンクに戻せます)、ほかのファイルはファイルとして添付します。本文に出てこない添付(Web クリップの隠した部分の中のものも)は、メモの最後に並べます(PDF はリンクのままです)。Web 上の画像は、EverPad がインターネットに接続しないので、リンクになります。バックアップに無い添付の参照は、本文から外します(下の対応表に数が出ます)。Evernote が画像や PDF の中から読み取った文字は取り込まないので、検索で当たるのはメモの本文の文字だけです。
 - ノートどうしのリンク(「ノートリンクをコピー」の `evernote:///view/…` と、ノートの GUID を含む `https://www.evernote.com/…` のリンク)は、取り込んだメモへのリンク(`[表示](note:ID)`)にします。後から取り込むノートへのリンクも同じです。リンクの表示が相手のノートの題名と違うとき(題名を変えたときなど)は、後ろに括弧で題名を書きます(`[こちら](note:ID) (→ 題名)`)。取り込まないノート(削除したもの・ごみ箱のもの・バックアップに無いもの)へのリンクは、アプリのリンクなら表示の文字に「(→ 見つからないノート)」を付け、`https://` のリンクなら Web のリンクのまま残します(数は下の対応表に出ます)。バックアップには各ノートの GUID があるので、題名で推測せずに、正確に相手を決められます(ENEX のファイルには GUID がありません)。
 - ごみ箱のノートは取り込みません。Web クリップのリンクのうち、`&` が二重にエスケープされたもの(`&amp;amp;`)は直します。
 - 題名・ノートブックとメモの ID の対応表を、添付の数や注意と一緒に `evernote-import-map.csv` に出力します(コピーする中身から外しても、残しても構いません。EverPad は読みません)。`--read-only` を付けると、すべてのメモを読み取り専用で取り込みます。知らないオプションを付けたときは、使い方を出して止まります。
@@ -1499,12 +1518,13 @@ datalock.js      同じ保存先を編集する EverPad を1つにする目印�
 textcodec.js     取り込むテキストファイルの文字コードの判定(Electron なしでテストできる)
 webimport.js     ブラウザで保存した Web ページ(MHTML・HTML)を読み、画像を取り出す(Electron なしでテストできる)
 obsimport.js     Obsidian の保管庫からのインポートで、Obsidian だけの書き方を直し、保管庫の中の画像・ファイルを探す(Electron なしでテストできる)
+pdfsave.js       その場に表示した PDF に、ビューアのペンで書き込んだものの保存(Electron なしでテストできる)
 pasteclip.js     Word・Excel がコピーした画像の一時ファイルを、添付にする前に確かめる(Electron なしでテストできる)
 archive.js       EverPad アーカイブの作成・検査・読み込み(Electron なしでテストできる)
 ziplite.js       アーカイブに使う最小限の ZIP の読み書き。Node.js の zlib を使う(Electron なしでテストできる)
 sendto.js        「送る」メニューのショートカットと、起動時に渡されたファイルの取り出し(Electron なしでテストできる)
 renderer/        画面(index.html / styles.css / app.js)、履歴・Markdown・検索のロジック(core.js)、ブックマークのツリー(bmtree.js)、日本語と英語の文言(i18n.js)、Mermaid の図(diagram.js)、
-                 貼り付けた整形された文書(HTML)を Markdown にする処理(htmlmd.js)、保存した Web ページをメモにする処理(webpage.js)、
+                 貼り付けた整形された文書(HTML)を Markdown にする処理(htmlmd.js)、保存した Web ページをメモにする処理(webpage.js)、添付の PDF をその場に表示する処理(pdfview.js)、
                  絵文字ショートコードの一覧(emoji.js。tools/make-emoji.js が gemoji から作る)、
                  「Markdown の書き方」の画面(help.html / help.css / help.js / help-content.js)
 tools/           Etherpad からの取り込みツール(import-etherpad.js)、Evernote からの取り込みツール(import-evernote.js と evernote-dump.py)、Obsidian からの取り込みツール(import-obsidian.js)、KaTeX を renderer/vendor/katex にコピーするスクリプト(vendor-katex.js)、
@@ -1512,7 +1532,7 @@ tools/           Etherpad からの取り込みツール(import-etherpad.js)、E
                  Microsoft Store 版のアイコンを作るスクリプト(make-store-assets.js)、gemoji から renderer/emoji.js を作るスクリプト(make-emoji.js)、
                  portable 版の exe が起動ごとに別のフォルダへ展開するようにするスクリプト(portable-unpack.js。npm run dist の前に動く)、
                  見本のメモから docs/images の README の画像を作るスクリプト(make-readme-media.js。ffmpeg が要る)、
-                 開発中のアプリを一時フォルダの見本のメモで起動し、スクリプトから操作して画面の動きを確かめる道具(devdrive.js)、
+                 開発中のアプリを一時フォルダの見本のメモで起動し、スクリプトから操作して画面の動きを確かめる道具(devdrive.js)、自動テストの一時フォルダ(テストが終わると消す。testtmp.js)、
                  GitHub Actions で使う Windows 版の起動の確認(ci-smoke-windows.ps1、ci-smoke-store.ps1)
 renderer/vendor/katex/  数式の表示に使う KaTeX(npm start と npm run dist の前に node_modules から自動でコピーする。Git には入れない)
 renderer/vendor/mermaid/  図の表示に使う Mermaid(KaTeX と同じく自動でコピーする。Git には入れない)

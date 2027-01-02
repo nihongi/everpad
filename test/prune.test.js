@@ -3,14 +3,14 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const { Store, parseLog, applyWire, pruneOps, attachHashes } = require('../store');
 const { buildArchive, readArchive } = require('../archive');
 const { buildAttachTemplate } = require('../contextmenu');
 const core = require('../renderer/core');
+const { testTmp } = require('../tools/testtmp');
 
-const fresh = () => { const s = new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'everpad-prune-')), 'notes')); s.init(); return s; };
+const fresh = () => { const s = new Store(path.join(testTmp('everpad-prune-'), 'notes')); s.init(); return s; };
 const ID = '20261027-100000-prun';
 const textOf = (ops, k) => ops.slice(0, k).reduce(applyWire, '');
 // 1文字ずつ打った10版のメモ

@@ -22,7 +22,8 @@ contextBridge.exposeInMainWorld('memoApi', {
   webImages: (token, lists) => ipcRenderer.invoke('import:webImages', token, lists),   // 保存した Web ページの画像の候補 → 添付の名前
   importImages: (token, noteId, only) => ipcRenderer.invoke('import:images', token, noteId, only),   // インポートした Markdown の画像を、できたメモの添付にする
   attachOpen: (noteId, fileId) => ipcRenderer.invoke('attach:open', noteId, fileId),
-  attachMenu: (noteId, fileId, name, image, x, y, canTrash) => ipcRenderer.invoke('attach:menu', noteId, fileId, name, image, x, y, canTrash),
+  attachExists: (noteId, fileId) => ipcRenderer.invoke('attach:exists', noteId, fileId),
+  attachMenu: (noteId, fileId, name, image, x, y, canTrash, pdf) => ipcRenderer.invoke('attach:menu', noteId, fileId, name, image, x, y, canTrash, pdf),
   attachTrash: (noteId, fileId, name, refs) => ipcRenderer.invoke('attach:trash', noteId, fileId, name, refs),
   // 古い履歴の削除(確認・アーカイブへの書き出し・書き換え・使われなくなった添付をごみ箱へ、まで main.js が行う)
   pruneHistory: (id, k, n, title) => ipcRenderer.invoke('history:prune', id, k, n, title),
@@ -84,6 +85,11 @@ contextBridge.exposeInMainWorld('memoApi', {
   showFullScreen: on => ipcRenderer.invoke('win:show', !!on),
   exportPage: (id, p, kind) => ipcRenderer.invoke('export:page', id, p, kind),
   fileUrl: (noteId, fileId) => 'everpad-file://f/' + encodeURIComponent(noteId) + '/' + encodeURIComponent(fileId),
+  // PDF をその場に表示するときの URL(main.js が PDF だけを返す。最後の名前は、ビューアの題名と、保存するときの名前になる)
+  // その場に表示した PDF: 離れる前に、保存していない書き込みを確かめる(離れてよければ true)・メモの PDF を、書き込みの入ったものに置き換えた知らせ
+  pdfLeave: () => ipcRenderer.invoke('pdf:leave'),
+  onPdfReplaced: cb => { ipcRenderer.on('pdf:replaced', (_e, r) => cb(r)); },
+  pdfUrl: (noteId, fileId, name) => 'everpad-file://pdf/' + [noteId, fileId, /\.pdf$/i.test(name) ? name : (name || 'PDF') + '.pdf'].map(encodeURIComponent).join('/'),
   // 画面を閉じる直前に使う同期版(非同期だと間に合わないことがある)
   appendSync: (id, ops) => ipcRenderer.sendSync('memo:appendSync', id, ops),
   saveTextSync: (id, text) => ipcRenderer.sendSync('memo:saveTextSync', id, text),
