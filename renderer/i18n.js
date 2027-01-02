@@ -623,6 +623,10 @@
     mShowFile: 'ファイルの場所を開く',
     mPdfEmbed: 'ここに表示',
     mPdfLink: 'リンクに戻す',
+    mAttUnsize: '元の大きさに戻す',
+    attGrip: 'ドラッグで大きさを変える(ダブルクリックで元の大きさに戻す)',
+    attGripPdf: 'ドラッグで枠の幅と高さを変える(ダブルクリックで元の大きさに戻す)',
+    attSizeFailed: '本文の中の場所が分からないため、大きさを変えられませんでした。',
     mAbout: '{app} について',
 
     // ---- ダイアログ・エラー ----
@@ -1388,6 +1392,10 @@
     mShowFile: 'Show File in Folder',
     mPdfEmbed: 'Show Here',
     mPdfLink: 'Show as a Link',
+    mAttUnsize: 'Reset Size',
+    attGrip: 'Drag to resize (double-click to reset the size)',
+    attGripPdf: 'Drag to change the width and height of the frame (double-click to reset the size)',
+    attSizeFailed: 'The size could not be changed because its place in the text was not found.',
     mAbout: 'About {app}',
 
     dirFallback: 'The data folder could not be used.\n{wanted}\n\nNotes will be saved here instead.\n{fallback}',

@@ -83,12 +83,17 @@ function blockTex(tex, cx) {
   const risky = texAtRisk(t) || lines.some(l => /^\s*$/.test(l) || /^\s*(?:[-+*#>=|]|\d+[.)]\s|`{3}|~{3})/.test(l));
   return risky && t.indexOf('```') < 0 ? ['```math'].concat(lines, ['```']) : ['$$'].concat(lines, ['$$']);
 }
-/* HTML の <img src="attach:…"> */
-function attachHtml(s, cx) {
+/* HTML の <img src="attach:…">。block は HTML のかたまりの中(Markdown が読まれない所)。
+   枠の大きさを決めた PDF は、書いたままの書き方でなければ、リンクか、その場に表示する書き方にする */
+function attachHtml(s, cx, block) {
   return s.replace(ATT_SRC_RE, (m, head, a, b, c) => {
     const id = a || b || c;
-    const alt = /\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(m), name = alt ? alt[1] || alt[2] || '' : '';
-    const url = cx.att(id, name, true);
+    const alt = /\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(m), name = alt ? alt[1] || alt[2] || '' : '', pdf = C.isPdfName(id);
+    const url = cx.att(id, name, !pdf);
+    if (url != null && pdf && cx.compat) {
+      const label = name || C.esc(cx.name(id));
+      return block ? '<a href="' + url + '">' + label + '</a>' : (cx.mode === 'obsidian' ? '!' : '') + '[' + label.replace(/[[\]]/g, ' ') + '](' + url + ')';
+    }
     if (url == null) return cx.compat ? name || C.esc(cx.name(id)) : m;
     return m.replace(/(\bsrc\s*=\s*)(?:"[^"]*"|'[^']*'|[^\s>]+)/i, (_, p) => p + '"' + url + '"');
   });
@@ -139,6 +144,8 @@ function paragraph(lines, cx) {
     let s = inline(ln, cx).replace(/^[ \t]+|[ \t]+$/g, '');
     if (/^(?:[-+*]|#{1,6})$/.test(s) || (k > 0 && s === '--')) s = '\\' + s;
     else if (/^\d{1,9}[.)]$/.test(s)) s = s.slice(0, -1) + '\\' + s.slice(-1);
+    // <img …> だけの行は、GitHub では HTML のかたまりの始まりになり、次の行からの Markdown が読まれないので、<br> を付けて段落のままにする
+    if (k === 0 && lines.length > 1 && /^<img\b[^<>]*>$/i.test(s)) return s + '<br>';
     return k < lines.length - 1 ? s + '  ' : s;
   });
 }
@@ -154,7 +161,7 @@ function cellHtml(text, cx) {
     const url = cx.att(id, name, true);
     return url == null ? C.esc(name || cx.name(id)) : '<img src="' + url + '"' + rest + '>';
   });
-  h = h.replace(/<a class="att-file(?: att-pdf)?" href="#" data-att="([^"]+)" title="([^"]*)">([\s\S]*?)<\/a>/g, (m, id, t, inner) => {
+  h = h.replace(/<a class="att-file(?: att-pdf)?" href="#" data-att="([^"]+)" title="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, (m, id, t, inner) => {
     const url = cx.att(id, unent(t), false);
     return url == null ? inner : '<a href="' + url + '">' + inner + '</a>';
   });
@@ -262,8 +269,8 @@ function blocks(lines, cx) {
     const hb = C.htmlBlockStart(ln, para.length > 0);
     if (hb) {
       flush(); open();
-      if (hb.until) { while (i < lines.length) { const l = lines[i++]; out.push(attachHtml(l, cx)); if (l.toLowerCase().indexOf('</' + hb.until) >= 0) break; } }
-      else while (i < lines.length && !isBlank(lines[i])) out.push(attachHtml(lines[i++], cx));
+      if (hb.until) { while (i < lines.length) { const l = lines[i++]; out.push(attachHtml(l, cx, true)); if (l.toLowerCase().indexOf('</' + hb.until) >= 0) break; } }
+      else while (i < lines.length && !isBlank(lines[i])) out.push(attachHtml(lines[i++], cx, true));
       continue;
     }
     const hd = ln.match(/^(#{1,6})\s+(.*)$/);

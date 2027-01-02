@@ -169,5 +169,5 @@ test('別のメモに移る前に、PDF の書き込みを確かめる', () => {
 test('大きさ: A4 縦が 100% で収まる幅までで、1ページ全体が入る高さ', () => {
   const css = /\.md \.pdf-box \{([^}]*)\}/.exec(read('renderer/styles.css'))[1];
   assert.match(css, /box-sizing: content-box; max-width: 794px;/);
-  assert.match(css, /aspect-ratio: 210 \/ 297; padding: 66px 25px 0 0;/);
+  assert.match(css, /aspect-ratio: 210 \/ 297; padding: 66px 25px var\(--pdf-foot, 0px\) 0;/);
 });

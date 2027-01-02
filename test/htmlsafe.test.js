@@ -67,7 +67,7 @@ test('HTML のかたまり: 空の行まで。pre などは閉じのタグまで
   assert.strictEqual(L.md('<div align="center">\n**not md**\n</div>\n\n**md**', { lines: true }), '<div data-line="0" data-end="3" align="center">\n**not md**\n</div>\n<p data-line="4" data-end="5"><strong>md</strong></p>');
   assert.strictEqual(L.md('<pre>\na\n\nb\n</pre>'), '<pre>\na\n\nb\n</pre>');
   assert.strictEqual(L.md('para\n<b>x</b>'), '<p>para<br><b>x</b></p>');
-  assert.strictEqual(L.md('<img src="attach:0123456789abcdef.png">\n\nnext', { lines: true }), '<img data-line="0" data-end="1" class="att-img" data-att="0123456789abcdef.png" loading="lazy">\n<p data-line="2" data-end="3">next</p>');
+  assert.strictEqual(L.md('<img src="attach:0123456789abcdef.png">\n\nnext', { lines: true }), '<p data-line="0" data-end="1"><img class="att-img" data-att="0123456789abcdef.png" loading="lazy"></p>\n<p data-line="2" data-end="3">next</p>');
 });
 
 test('書き出し(Word・AsciiDoc・LaTeX): HTML の入れ物の中身も書き出す', () => {

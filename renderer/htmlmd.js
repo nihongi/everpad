@@ -111,11 +111,18 @@
       attachFrom(n, ctx);
       // opts.html: 表示の幅があれば、メモに書ける HTML の <img>(幅は EverPad の表示が読む)
       const w = attr(n, 'width').trim();
-      if (ctx.html && /^\d{1,4}%?$/.test(w) && w !== '0') { out.push({ raw: '<img src="attach:' + attr(n, 'data-att') + '" alt="' + attachName(attr(n, 'alt')).replace(/"/g, '') + '" width="' + w + '">' }); return; }
+      // EverPad のプレビューで大きさを決めてある画像(sized)は、いつも残す
+      if ((ctx.html || hasCls(n, 'sized')) && /^\d{1,4}%?$/.test(w) && w !== '0') { out.push({ raw: '<img src="attach:' + attr(n, 'data-att') + '" alt="' + attachName(attr(n, 'alt')).replace(/"/g, '') + '" width="' + w + '">' }); return; }
       out.push({ raw: '![' + attachName(attr(n, 'alt')) + '](attach:' + attr(n, 'data-att') + ')' });
       return;
     }
     if (hasCls(n, 'pdf-box')) return;   // その場に表示している PDF の枠(書き方は、前にあるリンクが持つ)
+    if (t === 'a' && hasCls(n, 'att-pdf') && attr(n, 'data-att') && (attr(n, 'data-w') || attr(n, 'data-h'))) {   // 枠の大きさを決めた PDF
+      attachFrom(n, ctx);
+      const size = k => (/^\d{1,4}%?$/.test(attr(n, 'data-' + k[0])) ? ' ' + k + '="' + attr(n, 'data-' + k[0]) + '"' : '');
+      out.push({ raw: '<img src="attach:' + attr(n, 'data-att') + '" alt="' + (attachName(attr(n, 'title')) || 'PDF').replace(/"/g, '') + '"' + size('width') + size('height') + '>' });
+      return;
+    }
     if (t === 'a' && hasCls(n, 'att-file') && attr(n, 'data-att')) { attachFrom(n, ctx); out.push({ raw: (hasCls(n, 'att-pdf') ? '!' : '') + '[' + (attachName(attr(n, 'title') || textOf(n).replace(/^📎\s*/, '')) || 'file') + '](attach:' + attr(n, 'data-att') + ')' }); return; }
     if (hasCls(n, 'link-other') && attr(n, 'data-target')) { out.push({ raw: '[' + emit(runs(n, {}, ctx), ctx).replace(/\n+/g, ' ').trim() + '](' + urlPart(attr(n, 'data-target')) + ')' }); return; }
     if (hasCls(n, 'emoji') && /^:[a-z0-9_+-]+:$/.test(attr(n, 'title'))) { out.push({ raw: attr(n, 'title') }); return; }

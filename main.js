@@ -794,7 +794,8 @@ ipcMain.handle('pdf:leave', e => (fromOurWindow(e) ? pdfLeave() : true));
 
 ipcMain.handle('attach:exists', (e, noteId, fileId) => fromOurWindow(e) && !!store.attachmentPath(noteId, fileId));
 // pdf: PDF のリンクを右クリックしたとき、'link'(ファイルへのリンク)か 'embed'(その場に表示している)。本文を書き換えるのは画面側
-ipcMain.handle('attach:menu', (e, noteId, fileId, name, image, x, y, canTrash, pdf) => {
+// sized: 大きさを決めてあるか(「元の大きさに戻す」を出す)
+ipcMain.handle('attach:menu', (e, noteId, fileId, name, image, x, y, canTrash, pdf, sized) => {
   if (!fromOurWindow(e)) return null;
   const p = store.attachmentPath(noteId, fileId);
   if (!p) return { status: 'missing' };
@@ -817,6 +818,7 @@ ipcMain.handle('attach:menu', (e, noteId, fileId, name, image, x, y, canTrash, p
     trash: () => ({ status: 'trash' }),
     embed: () => ({ status: 'embed' }),
     unembed: () => ({ status: 'unembed' }),
+    unsize: () => ({ status: 'unsize' }),
     save: async () => {
       const ext = path.extname(p);
       let nm = String(name || '').replace(/[\\/:*?"<>|\r\n\t]/g, '_').trim().slice(0, 120) || T('file');
@@ -835,7 +837,7 @@ ipcMain.handle('attach:menu', (e, noteId, fileId, name, image, x, y, canTrash, p
     };
     // 「ごみ箱に入れる…」は、選んだことだけを返す(本文のリンクを消すのは画面側なので、確認と削除は attach:trash で行う)
     const tpl = buildAttachTemplate(!!image, { copy: wrap('copy', 'copyFailed'), open: wrap('open', 'none'), show: wrap('show', 'none'), save: wrap('save', 'saveFailed'), trash: canTrash ? wrap('trash', 'none') : null,
-      embed: pdf === 'link' ? wrap('embed', 'none') : null, unembed: pdf === 'embed' ? wrap('unembed', 'none') : null }, lang);
+      embed: pdf === 'link' ? wrap('embed', 'none') : null, unembed: pdf === 'embed' ? wrap('unembed', 'none') : null, unsize: sized ? wrap('unsize', 'none') : null }, lang);
     // 何も選ばずに閉じたとき(クリックの処理より後に呼ばれることがあるので少し待つ)
     Menu.buildFromTemplate(tpl).popup({ window: win, callback: () => setTimeout(() => { if (!chosen) resolve({ status: 'none' }); }, 300) });
   });

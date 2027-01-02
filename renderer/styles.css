@@ -553,14 +553,31 @@ li.pe-li { list-style: none; }
    幅と高さを先に付けた画像が、高さの上限で縮んだときに横に伸びないように(--ar が無ければ表示の幅まで) */
 .md img.att-img { max-width: min(100%, calc(70vh * var(--ar, 1000))); max-height: 70vh; height: auto; border-radius: 6px; border: 1px solid var(--line); cursor: zoom-in; vertical-align: middle; background: var(--surface); }
 .md td img.att-img, .md th img.att-img { max-height: 40vh; max-width: min(100%, calc(40vh * var(--ar, 1000))); }
+/* メモで幅を決めた画像(app.js の hydrate が sized を付ける): 高さの上限では縮めない。表とスライドの中では、上限のまま */
+.md img.att-img.sized { max-height: none; max-width: 100%; }
+.md td img.att-img.sized, .md th img.att-img.sized { max-height: 40vh; max-width: min(100%, calc(40vh * var(--ar, 1000))); }
+.md .slide-in img.att-img.sized { max-height: 40cqw; max-width: min(100%, calc(40cqw * var(--ar, 1000))); }
 .md a.att-file { display: inline-flex; align-items: center; gap: .35em; padding: 1px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--accent); text-decoration: none; cursor: pointer; }
 .md a.att-file::before { content: "📎"; font-size: .9em; }
 .md a.att-file:hover { background: var(--accent-soft); }
 /* その場に表示する PDF(pdfview.js)。中身(content box)を A4 縦の1ページの形にして、ビューアの上のボタンの列(56px)と、ページのまわりの余白・
    スクロールバーの分を padding で足す。幅は、A4 が 100% で出る 794px まで。狭いときは、幅に合わせて高さも縮む。
    大きさは読み込む前から決まるので、読み込んでも下の文は動かない */
-.md .pdf-box { display: block; position: relative; box-sizing: content-box; max-width: 794px; min-width: 260px; aspect-ratio: 210 / 297; padding: 66px 25px 0 0; margin: 6px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); overflow: hidden; }
-.md .pdf-box iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; }
+.md .pdf-box { display: block; position: relative; box-sizing: content-box; max-width: 794px; min-width: 260px; aspect-ratio: 210 / 297; padding: 66px 25px var(--pdf-foot, 0px) 0; margin: 6px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+.md .pdf-box iframe { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - var(--pdf-foot, 0px)); border: 0; }
+/* 大きさを決めた PDF の枠(pdfview.js の setSize)。sized: 幅と高さ、sized-w: 幅だけ(高さは A4 縦の1ページ分) */
+.md .pdf-box.sized { aspect-ratio: auto; padding: 0 0 var(--pdf-foot, 0px); min-width: 0; max-width: calc(100% - 2px); }
+.md .pdf-box.sized-w { min-width: 0; max-width: calc(100% - 27px); }
+/* 大きさを変えるつまみ(attsize.js)。PDF では、ビューアのスクロールバーに重ならないように、枠の下に細い帯を足してその右端に置く */
+#preview.pe-on { --pdf-foot: 16px; }
+.pdf-grip { display: none; }
+#preview.pe-on .pdf-box:not(.pdf-missing) > .pdf-grip { display: block; position: absolute; right: 0; bottom: 0; width: 24px; height: 16px; cursor: nwse-resize; touch-action: none; }
+.att-grip { position: fixed; z-index: 30; width: 18px; height: 18px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(0, 0, 0, .25); cursor: nwse-resize; touch-action: none; }
+.att-grip::after, .pdf-grip::after { content: ""; position: absolute; right: 3px; bottom: 3px; width: 9px; height: 9px; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); }
+.att-grip[hidden], .att-size[hidden] { display: none; }
+.att-size { position: fixed; z-index: 31; padding: 2px 8px; border-radius: 6px; background: var(--fg); color: var(--surface); font-size: 12.5px; font-variant-numeric: tabular-nums; pointer-events: none; }
+body.att-sizing { cursor: nwse-resize; user-select: none; }
+body.att-sizing .pdf-box iframe { pointer-events: none; }
 .md .pdf-box.pdf-missing { aspect-ratio: auto; max-width: none; min-width: 0; padding: 4px 10px; color: var(--del-fg); font-size: 13px; }
 /* ファイルをドラッグしている間は、PDF の上にドロップしてもメモの添付になるように、枠を素通しにする */
 body.file-drag .pdf-box iframe { pointer-events: none; }
@@ -749,6 +766,8 @@ body.file-drag .pdf-box iframe { pointer-events: none; }
   .print-area .md .tblwrap { overflow: visible; }
   /* 添付の画像は、ふだんの表示と同じ幅の上限(縦横の比に合わせて縮む)を使う */
   .print-area .md img:not(.att-img) { max-width: 100%; height: auto; }
+  /* 幅を決めた画像も、1ページには収める */
+  .print-area .md :not(td, th, .slide *) > img.att-img.sized { max-height: 95vh; max-width: min(100%, calc(95vh * var(--ar, 1000))); }
   .print-area .md a { color: var(--accent); text-decoration: underline; }
   /* スライドの PDF: 1枚を1ページ(16:9 の用紙。余白なし。用紙の大きさは app.js が #printPage に書く) */
   .print-area.slides-print .md .slide { width: 100vw; height: 100vh; aspect-ratio: auto; margin: 0; border: 0; border-radius: 0; box-shadow: none; break-after: page; }

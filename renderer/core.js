@@ -390,6 +390,11 @@ function htmlOpen(name, attrStr) {
   if (name === 'img') {
     const src = typeof a.src === 'string' ? a.src.trim() : '', alt = typeof a.alt === 'string' ? a.alt : '';
     const id = /^attach:([0-9a-f]{16}(?:\.[a-z0-9]{1,8})?)$/.exec(src);
+    // PDF は、その場に表示する印の付いたリンク(![名前](attach:ID.pdf) と同じ)。枠の大きさは data-w・data-h で渡す
+    if (id && isPdfName(id[1])) {
+      const size = k => (typeof a[k] === 'string' && htmlAttrOk(k, a[k]) && parseInt(a[k], 10) > 0 ? ' data-' + k[0] + '="' + a[k] + '"' : '');
+      return { open: '<a class="att-file att-pdf" href="#" data-att="' + id[1] + '" title="' + esc(alt || 'PDF') + '"' + size('width') + size('height') + '>' + esc(alt || 'PDF') + '</a>' };
+    }
     if (id) return { open: '<img class="att-img" data-att="' + id[1] + '"' + s + ' loading="lazy">' };
     const label = esc(alt || src.split(/[\\/]/).pop() || 'image');
     if (/^https?:\/\/[^\s]+$/i.test(src)) return { open: '<a href="' + esc(src) + '" target="_blank" rel="noopener noreferrer">' + label + '</a>' };
@@ -405,11 +410,14 @@ function htmlOpen(name, attrStr) {
 }
 /* HTML のかたまりの始まりの行か(GitHub・CommonMark と同じ決まり)。{ until: 閉じのタグの名前 } か {}、違えば null。
    かたまりになる要素(div・p・table・details など)のタグで始まる行。pre・script・style・textarea は、閉じのタグまで。
-   タグだけの行(<img …> だけなど)も、段落の途中でなければかたまり */
+   タグだけの行も、段落の途中でなければかたまり。ただし添付の <img src="attach:…"> だけの行は、![名前](attach:…) と同じく段落にする
+   (大きさを変えて <img> になっても、すぐ下の行が Markdown のまま読まれるように) */
 const HTML_BLOCK_TAGS = new Set(('address article aside base basefont blockquote body caption center col colgroup dd details dialog dir div dl dt fieldset ' +
   'figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hr html iframe legend li link main menu menuitem nav noframes ol ' +
   'optgroup option p param search section summary table tbody td tfoot th thead title tr track ul picture').split(' '));
+const ATT_IMG_LINE = /^ {0,3}<img\b[^<>]*\bsrc\s*=\s*["']?attach:[^<>]*>\s*$/i;
 function htmlBlockStart(ln, inPara) {
+  if (ATT_IMG_LINE.test(ln)) return null;
   const m = /^ {0,3}<(\/?)([A-Za-z][A-Za-z0-9]*)(?=[\s/>]|$)/.exec(ln);
   if (!m) return null;
   const name = m[2].toLowerCase();
@@ -1271,7 +1279,7 @@ function attachRefs(text) {
     if (seen.has(id)) continue;
     seen.add(id);
     const alt = m[4] ? /\balt\s*=\s*"([^"]*)"/.exec(m[0]) : null;
-    out.push(m[4] ? { id: id, name: alt ? alt[1] : '', image: true } : { id: id, name: m[2], image: m[1] === '!' && !isPdfName(id) });
+    out.push(m[4] ? { id: id, name: alt ? htmlUnent(alt[1]) : '', image: !isPdfName(id) } : { id: id, name: m[2], image: m[1] === '!' && !isPdfName(id) });
   }
   return out;
 }
@@ -1295,22 +1303,70 @@ function removeAttachRefs(text, fileId) {
 
 /* 本文の中の添付 from へのリンクを、すべて to へのリンクにする(PDF を、書き込みの入ったものに置き換えるとき) */
 function replaceAttachId(text, from, to) {
-  return text.split('(attach:' + from + ')').join('(attach:' + to + ')');
+  return text.split('(attach:' + from + ')').join('(attach:' + to + ')')
+    .replace(new RegExp('(' + ATT_IMG_HTML + ')' + escRe(from) + '(?=["\'\\s/>])', 'g'), (m, head) => head + to);
 }
 
 /* 本文の中の PDF のリンク1つを、その場に表示する書き方(![名前](attach:ID.pdf))か、ファイルへのリンク([名前](attach:ID.pdf))に変える。
    from〜to の行の中の、同じ PDF の nth 番目(0 から)。コード表記の中などで番号が合わないときは、その範囲で変えられる最初のもの。
    変えるものが無ければ null */
 function setPdfEmbed(text, fileId, on, from, to, nth) {
-  const lines = text.split('\n'), re = new RegExp('(!?)(\\[[^\\[\\]\\n]*\\]\\(attach:' + escRe(fileId) + '\\))', 'g');
+  const lines = text.split('\n'), re = new RegExp('(!?)(\\[[^\\[\\]\\n]*\\]\\(attach:' + escRe(fileId) + '\\))|' + attImgTag(fileId), 'g');
   const found = [];
   for (let i = Math.max(0, from || 0); i < Math.min(lines.length, to == null ? lines.length : to); i++) {
-    for (const m of lines[i].matchAll(re)) found.push({ line: i, at: m.index, on: m[1] === '!', mark: m[1], rest: m[2] });
+    for (const m of lines[i].matchAll(re)) {
+      // 大きさを付けた <img src="attach:ID.pdf" …>
+      if (m[2] == null) found.push({ line: i, at: m.index, on: true, len: m[0].length, rest: attachMarkup(imgAlt(m[0]) || 'PDF', fileId, false) });
+      else found.push({ line: i, at: m.index, on: m[1] === '!', len: m[0].length, rest: m[2] });
+    }
   }
   const hit = found[nth] && found[nth].on !== on ? found[nth] : found.find(f => f.on !== on);
   if (!hit) return null;
   const l = lines[hit.line];
-  lines[hit.line] = l.slice(0, hit.at) + (on ? '!' : '') + hit.rest + l.slice(hit.at + hit.mark.length + hit.rest.length);
+  lines[hit.line] = l.slice(0, hit.at) + (on ? '!' : '') + hit.rest + l.slice(hit.at + hit.len);
+  return lines.join('\n');
+}
+
+/* ---------- 画像と PDF の表示の大きさ ----------
+   自動の大きさなら ![名前](attach:ID)、大きさを決めたら <img src="attach:ID" alt="名前" width="600">(PDF の枠は height も)と書く */
+const attImgTag = fileId => ATT_IMG_HTML + escRe(fileId) + '["\']?(?=[\\s/>])[^>\\n]*>';
+const imgAlt = tag => { const m = /\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag); return m ? htmlUnent(m[1] != null ? m[1] : m[2]) : ''; };
+/* コードの中とコメントを、同じ長さの空白にした行の並び(場所を数えるとき、コードの中に書いた例を数えないように) */
+function blankCode(lines) {
+  const sp = s => s.replace(/[^\n]/g, ' ');
+  let open = null;
+  const out = lines.map(l => {
+    if (open) { if (fenceCloses(l.replace(/^[\s>]+/, ''), open)) open = null; return sp(l); }
+    const rest = l.replace(/^(?:[ \t]*(?:>|[-*+][ \t]|\d{1,9}[.)][ \t]))*[ \t]*/, '');
+    if (FENCE_OPEN.test(rest)) { open = rest.match(FENCE_OPEN_RE)[1]; return sp(l); }
+    return l.replace(/(`+)(?!`)(.+?)(?<!`)\1(?!`)/g, sp);
+  });
+  return out.join('\n').replace(/<!--[\s\S]*?(?:-->|$)/g, sp).split('\n');
+}
+/* from〜to の行の中で、その場に表示している添付 fileId のうち nth 番目(0 から)の大きさを変える。
+   size: { w, h }(h は PDF だけ)。null なら自動の大きさに戻す。total は画面に出ている数で、本文の数と合わなければ null(別のものを変えないように) */
+function setAttachSize(text, fileId, size, from, to, nth, total) {
+  const lines = text.split('\n'), seen = blankCode(lines);
+  const re = new RegExp('!\\[([^\\[\\]\\n]*)\\]\\(attach:' + escRe(fileId) + '\\)|' + attImgTag(fileId), 'g'), found = [];
+  for (let i = Math.max(0, from || 0); i < Math.min(lines.length, to == null ? lines.length : to); i++) {
+    for (const m of seen[i].matchAll(re)) found.push({ line: i, at: m.index, src: m[0], alt: m[1] });
+  }
+  const hit = found[nth];
+  if (!hit || found.length !== total) return null;
+  let put;
+  const attrs = size ? ' width="' + Math.round(size.w) + '"' + (size.h ? ' height="' + Math.round(size.h) + '"' : '') : '';
+  if (hit.alt != null) {
+    if (!size) return null;
+    put = '<img src="attach:' + fileId + '" alt="' + hit.alt.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) + '"' + attrs + '>';
+  } else {
+    const bare = hit.src.replace(/\s(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+)/gi, '');
+    // 名前と大きさのほかに何も書いていなければ、もとの ![名前](…) に戻す
+    const other = bare.replace(/^<img/i, '').replace(/\s(?:src|alt)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+)/gi, '').replace(/\/?>$/, '').trim();
+    put = size ? bare.replace(/\s*\/?>$/, attrs + '>') : other ? bare : '![' + imgAlt(bare).replace(/[[\]\n]/g, ' ') + '](attach:' + fileId + ')';
+  }
+  if (put === hit.src) return null;
+  const l = lines[hit.line];
+  lines[hit.line] = l.slice(0, hit.at) + put + l.slice(hit.at + hit.src.length);
   return lines.join('\n');
 }
 
@@ -2574,5 +2630,5 @@ function diagramInsert(text, after, src) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { isPdfName, setPdfEmbed, replaceAttachId, emojiText, inlineDollars, mathBlock, splitRaw, isDelim, FENCE_OPEN, FENCE_OPEN_RE, fenceCloses, htmlBlockStart, listCont, footnoteDefs, BLOCK_START_RE, ESCAPE_RE, HTML_TOKEN_RE, NOTE_LINK_RE, obsNoteLinks, tableCaption, tableGrid, tableAnchor, tableSpan, tableNav, splitRow, diagramNorm, diagramFence, diagramBlock, diagramLines, diagramReplace, diagramInsert, inlineMathSpans, blockRanges, mathBlockParts, mathAt, mathInBlock, mathInline, mathInsert, mathReplace, emptyBraceAt, blockInsert, tableRowParse, tableRowBuild, tableAt, tableCell, tableEdit, tableInsert, tableInsertAfter, tableCaret, tableCellPos, caretFromRendered, cellEscape, cellLines, chunkLines, historyCounter, joinPieces, pieceSpans, emojiSuggest, emojiQueryAt, setMdLang, newlineEdit, indentEdit, tabEdit, inFenceAt, changeEnd, macKeys, esc, applyOp, ChunkText, makeOp, textAt, inline, md, slidesOn, lineToY, yToLine, anchorAt, escRe, matchRanges, markPieces, diffLines, snippetOf, searchLatest, searchHistory, cursorInfo, selectionInfo, textStats, formatLines, inlineFormat, noteLinkAt, linkText, pushRecent, SEARCH_HIST_MAX, pushSearch, searchSuggest, headingSlug, titleOf, titleLong, TITLE_MAX, frontMatter, frontMatterLines, frontMatterInsert, tagsOf, fmScalar, fmItems, fmText, docMeta, titleBlockHtml, docOpts, pageSizeCss, tocHtml, tagKey, tagHit, hasTags, parseQuery, tagFilter, hasTagQuery, tagTypingAt, tagSuggest, tagToken, fmKeySpans, searchRanges, isImageName, attachName, attachMarkup, attachRefs, removeAttachRefs, buildRe, expandRepl, findAll, findFrom, replaceAllText };
+  module.exports = { isPdfName, setAttachSize, setPdfEmbed, replaceAttachId, emojiText, inlineDollars, mathBlock, splitRaw, isDelim, FENCE_OPEN, FENCE_OPEN_RE, fenceCloses, htmlBlockStart, listCont, footnoteDefs, BLOCK_START_RE, ESCAPE_RE, HTML_TOKEN_RE, NOTE_LINK_RE, obsNoteLinks, tableCaption, tableGrid, tableAnchor, tableSpan, tableNav, splitRow, diagramNorm, diagramFence, diagramBlock, diagramLines, diagramReplace, diagramInsert, inlineMathSpans, blockRanges, mathBlockParts, mathAt, mathInBlock, mathInline, mathInsert, mathReplace, emptyBraceAt, blockInsert, tableRowParse, tableRowBuild, tableAt, tableCell, tableEdit, tableInsert, tableInsertAfter, tableCaret, tableCellPos, caretFromRendered, cellEscape, cellLines, chunkLines, historyCounter, joinPieces, pieceSpans, emojiSuggest, emojiQueryAt, setMdLang, newlineEdit, indentEdit, tabEdit, inFenceAt, changeEnd, macKeys, esc, applyOp, ChunkText, makeOp, textAt, inline, md, slidesOn, lineToY, yToLine, anchorAt, escRe, matchRanges, markPieces, diffLines, snippetOf, searchLatest, searchHistory, cursorInfo, selectionInfo, textStats, formatLines, inlineFormat, noteLinkAt, linkText, pushRecent, SEARCH_HIST_MAX, pushSearch, searchSuggest, headingSlug, titleOf, titleLong, TITLE_MAX, frontMatter, frontMatterLines, frontMatterInsert, tagsOf, fmScalar, fmItems, fmText, docMeta, titleBlockHtml, docOpts, pageSizeCss, tocHtml, tagKey, tagHit, hasTags, parseQuery, tagFilter, hasTagQuery, tagTypingAt, tagSuggest, tagToken, fmKeySpans, searchRanges, isImageName, attachName, attachMarkup, attachRefs, removeAttachRefs, buildRe, expandRepl, findAll, findFrom, replaceAllText };
 }

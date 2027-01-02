@@ -143,6 +143,7 @@ function buildAttachTemplate(image, actions, lang) {
       ];
   if (actions.embed) items.push({ type: 'separator' }, { label: T('mPdfEmbed'), click: actions.embed });
   if (actions.unembed) items.push({ type: 'separator' }, { label: T('mPdfLink'), click: actions.unembed });
+  if (actions.unsize) items.push({ type: 'separator' }, { label: T('mAttUnsize'), click: actions.unsize });
   if (actions.trash) items.push({ type: 'separator' }, { label: T('mTrashAttach'), click: actions.trash });
   return items;
 }

@@ -57,7 +57,7 @@ const hasClass = (n, c) => (' ' + (n.attrs && n.attrs.class || '') + ' ').indexO
              { t:'alert', kind:'note'|'tip'|'important'|'warning'|'caution', title:[文中], c:[ブロック] }
              { t:'footnotes', items:[{ n, c:[ブロック] }] }(脚注の一覧。本文の最後に1つ)
    文中: { t:'text', v } { t:'br' } { t:'b'|'i'|'s', c } { t:'code', v } { t:'a', href, c }
-         { t:'img', file, alt, w, h, box(PowerPoint の書き出しで、スライドの中の場所。pptxexport.js) } { t:'math', tex, mml, error, display } { t:'fn', n }(脚注の参照) */
+         { t:'img', file, alt, w, h, width(メモで決めた幅。'300' か '50%'), box(PowerPoint の書き出しで、スライドの中の場所。pptxexport.js) } { t:'math', tex, mml, error, display } { t:'fn', n }(脚注の参照) */
 const ALERT_KINDS = ['note', 'tip', 'important', 'warning', 'caution'];
 const HEADING = /^h([1-6])$/;
 // 中身を並べるだけの入れ物(本文に書いた HTML。div と同じに扱う)
@@ -139,7 +139,7 @@ function inlineNode(n, out) {
       else out.push(...inlinesOf(n.children));
     } else if (tag === 'img') {
       const file = n.attrs['data-att'] || '';
-      if (/^[0-9a-f]{16}\.[a-z0-9]{1,8}$/.test(file)) out.push(Object.assign({ t: 'img', file: file, alt: n.attrs.alt || '', w: +n.attrs['data-w'] || 0, h: +n.attrs['data-h'] || 0 }, n.attrs['data-box'] ? { box: n.attrs['data-box'] } : {}));
+      if (/^[0-9a-f]{16}\.[a-z0-9]{1,8}$/.test(file)) out.push(Object.assign({ t: 'img', file: file, alt: n.attrs.alt || '', w: +n.attrs['data-w'] || 0, h: +n.attrs['data-h'] || 0 }, /^[1-9]\d{0,3}%?$/.test(n.attrs.width || '') ? { width: n.attrs.width } : {}, n.attrs['data-box'] ? { box: n.attrs['data-box'] } : {}));
     } else if (tag === 'input') out.push({ t: 'check', on: 'checked' in n.attrs });
     else out.push(...inlinesOf(n.children));
   }
@@ -314,6 +314,8 @@ const adocAttr = v => '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"'
 /* 文中の数式。latexmath:[…] の中でも +…+ がパススルーとして読まれて + が消えるので、$$…$$ で囲んで LaTeX をそのまま渡す
    ($$ のパススルーは先に取り出されるので、中の ] や + を気にしなくてよい) */
 const texArg = t => '$$' + String(t).replace(/\$\$/g, '$ $') + '$$';
+// 画像の説明と、メモで決めた幅
+const adocImgAttrs = x => adocAttr(x.alt) + (x.width ? (x.alt ? ',' : '') + 'width=' + x.width : '');
 function adocInline(nodes, ctx) {
   let s = '';
   for (const x of nodes) {
@@ -324,7 +326,7 @@ function adocInline(nodes, ctx) {
     else if (x.t === 's') { const v = adocInline(x.c, ctx); if (v) s += '[.line-through]##' + v + '##'; }
     else if (x.t === 'code') { if (x.v) s += '``' + adocPass(x.v) + '``'; }
     else if (x.t === 'a') s += 'link:++' + x.href.replace(/\+\+/g, '%2B%2B') + '++[' + (adocInline(x.c, Object.assign({}, ctx, { link: true })) || adocPass(x.href)) + ']';
-    else if (x.t === 'img') s += 'image:' + x.file + '[' + adocAttr(x.alt) + ']';
+    else if (x.t === 'img') s += 'image:' + x.file + '[' + adocImgAttrs(x) + ']';
     else if (x.t === 'math') s += 'latexmath:[' + texArg(x.tex) + ']';
     else if (x.t === 'fn') s += adocFootnote(x.n, ctx);
   }
@@ -353,7 +355,7 @@ const ADOC_LINE_START = /^(?:[=.*\-+:|>[/'"_`#~^<({\s]|\d+[.)]\s|[A-Za-z][.)]\s|
 const adocLines = s => s.split('\n').map(l => (!l ? '{empty}' : ADOC_LINE_START.test(l) ? '{empty}' + l : l)).join('\n');
 function adocParagraph(c, ctx) {
   const only = c.filter(x => !(x.t === 'text' && !x.v.trim()));
-  if (only.length === 1 && only[0].t === 'img' && !ctx.inItem) return 'image::' + only[0].file + '[' + adocAttr(only[0].alt) + ']';
+  if (only.length === 1 && only[0].t === 'img' && !ctx.inItem) return 'image::' + only[0].file + '[' + adocImgAttrs(only[0]) + ']';
   return adocLines(adocInline(c, ctx));
 }
 function adocBlocks(blocks, ctx) {
@@ -608,10 +610,13 @@ function texInlineMath(x, ctx, X) {
   const m = '\\(' + (x.display ? '\\displaystyle ' : '') + texMath(x.tex, X) + '\\)';
   return ctx.heading ? '\\texorpdfstring{' + m + '}{' + texEsc(x.tex) + '}' : m;
 }
-function texImage(file, w, X) {
+// width: メモで決めた幅('300' か '50%'。無ければ元の大きさ w)
+function texImage(file, w, X, width) {
   const name = X.images[file];
   if (!name) return null;
   X.img = true;
+  if (/%$/.test(width || '')) return '\\EPimage{' + parseInt(width, 10) / 100 + '\\linewidth}{' + name + '}';
+  if (width) w = +width;
   return '\\EPimage{' + (w > 0 ? Math.round(w * 0.75) + 'bp' : '\\linewidth') + '}{' + name + '}';
 }
 function texInline(nodes, ctx, X) {
@@ -631,7 +636,7 @@ function texInline(nodes, ctx, X) {
       const plain = !inner || (x.c.length === 1 && x.c[0].t === 'text' && x.c[0].v === x.href);
       const url = texUrl(x.href);
       s += plain && !/[\\{}~^|"<>\s`]/.test(x.href) ? '\\url{' + url + '}' : '\\href{' + url + '}{' + (plain ? texEsc(x.href) : inner) + '}';
-    } else if (x.t === 'img') s += texImage(x.file, x.w, X) || texEsc('[' + (x.alt || x.file) + ']');
+    } else if (x.t === 'img') s += texImage(x.file, x.w, X, x.width) || texEsc('[' + (x.alt || x.file) + ']');
     else if (x.t === 'math') s += texInlineMath(x, ctx, X);
     else if (x.t === 'fn') s += texFootnote(x.n, ctx, X);
     else if (x.t === 'check') { X.symbols = true; s += x.on ? '\\(\\boxtimes\\)' : '\\(\\square\\)'; }
@@ -665,7 +670,7 @@ function texBlock(b, ctx, X) {
   if (b.t === 'p') {
     const only = b.c.filter(x => !(x.t === 'text' && !x.v.trim()));
     if (only.length === 1 && only[0].t === 'img' && !ctx.inItem) {
-      const im = texImage(only[0].file, only[0].w, X);
+      const im = texImage(only[0].file, only[0].w, X, only[0].width);
       if (im) return ctx.inArg ? im : '\\begin{center}\n' + im + '\n\\end{center}';
     }
     return texInline(b.c, ctx, X);
@@ -850,7 +855,7 @@ function toLatex(blocks, o) {
   if (X.alerts.size || /\\(?:color|textcolor|colorbox|fcolorbox|blue|orange|pink|red|green|gray|purple)(?![A-Za-z])/.test(math)) pre.push('\\usepackage{xcolor}');
   if (X.strike) pre.push('\\usepackage{lua-ul}');
   if (X.img) pre.push('\\usepackage{graphicx}', '\\graphicspath{{' + o.imagesDir + '/}}', '\\newlength{\\EPw}',
-    jaComment ? '% 画像: 元の大きさ(1px = 0.75bp)で、本文の幅とページの高さに収める' : '% Images: original size (1px = 0.75bp), fitted to the text width and page height',
+    jaComment ? '% 画像: 元の大きさか、メモで決めた幅(1px = 0.75bp)で、本文の幅とページの高さに収める' : '% Images: original size or the width set in the note (1px = 0.75bp), fitted to the text width and page height',
     '\\newcommand{\\EPimage}[2]{\\setlength{\\EPw}{#1}\\ifdim\\EPw>\\linewidth\\setlength{\\EPw}{\\linewidth}\\fi\\includegraphics[width=\\EPw,height=0.9\\textheight,keepaspectratio]{#2}}');
   if (X.code) pre.push('\\usepackage{fvextra}', '\\DefineVerbatimEnvironment{EPcode}{Verbatim}{breaklines,breakanywhere,tabsize=4}');
   if (X.alerts.size) {
@@ -1161,7 +1166,10 @@ function imageXml(x, X, maxTwips) {
   const ridKey = X.part === 'fn' ? 'fnRid' : 'rid';
   if (!img[ridKey]) { img[ridKey] = 'rIdImg' + (++X.nImg); if (!img.name) img.name = 'image' + X.nImg + '.' + img.ext; X.rels.push({ id: img[ridKey], type: 'image', target: 'media/' + img.name }); }
   let w = (x.w || img.w || 320) * EMU_PER_PX, h = (x.h || img.h || 240) * EMU_PER_PX;
-  const maxW = Math.max(1, maxTwips) * EMU_PER_TWIP, maxH = (X.page.h - 2 * MARGIN) * EMU_PER_TWIP * 0.9;
+  const maxW = Math.max(1, maxTwips) * EMU_PER_TWIP;
+  // メモで決めた幅('300' か '50%')
+  if (x.width) { const to = /%$/.test(x.width) ? maxW * parseInt(x.width, 10) / 100 : +x.width * EMU_PER_PX; h = h * to / w; w = to; }
+  const maxH = (X.page.h - 2 * MARGIN) * EMU_PER_TWIP * 0.9;
   if (w > maxW) { h = h * maxW / w; w = maxW; }
   if (h > maxH) { w = w * maxH / h; h = maxH; }
   w = Math.round(w); h = Math.round(h);

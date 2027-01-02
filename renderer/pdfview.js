@@ -64,7 +64,26 @@
     const box = document.createElement('span');
     box.className = 'pdf-box';
     Object.assign(box.dataset, { key: key, note: noteId, file: fileId, src: fileId, name: name });   // src: 枠に読み込むファイル(rename で file が変わっても、そのまま)
+    const grip = document.createElement('span');   // 大きさを変えるつまみ(attsize.js)。編集できるプレビューでだけ見える
+    grip.className = 'pdf-grip';
+    grip.title = T('attGripPdf');
+    box.appendChild(grip);
     return box;
+  }
+  /* 枠の大きさ(本文の width・height)。ビューアの見える部分の大きさで、下のつまみの帯は含まない。
+     w・h は '600' か '50%'(h の % は使わない)。幅だけなら A4 縦の1ページが入る高さ、高さだけなら自動の幅。どちらも無ければ自動の大きさ */
+  function setSize(box, w, h) {
+    const px = v => (/^\d+$/.test(v || '') && +v > 0 ? +v : 0), W = String(w || ''), H = px(String(h || '')), pct = /^[1-9]\d{0,3}%$/.test(W);
+    const on = px(W) > 0 || pct;
+    box.classList.toggle('sized', !!H);
+    box.classList.toggle('sized-w', on && !H);
+    const less = H ? 0 : 25;   // 高さが自動のときは、スクロールバーの分の padding(25px)がある
+    box.style.width = on ? (pct ? 'calc(' + W + ' - ' + (2 + less) + 'px)' : Math.max(1, px(W) - less) + 'px') : H ? '819px' : '';
+    box.style.height = H ? H + 'px' : '';
+  }
+  /* 今の枠の大きさ(ビューアの見える部分) */
+  function frameSize(box) {
+    return { w: box.clientWidth, h: box.clientHeight - parseFloat(getComputedStyle(box).paddingBottom) };
   }
   /* root を作り直したあとで呼ぶ: PDF のリンクの次に枠を置く。同じメモの同じ PDF(何番目かも同じ)の枠があれば、それを使う */
   function place(root, noteId) {
@@ -83,6 +102,7 @@
         box = make(noteId, id, a.title || a.textContent, key);
         a.after(box);
       }
+      setSize(box, a.dataset.w, a.dataset.h);
       if (!box.dataset.on) watch(root, box);
     });
     pool.forEach(b => b.remove());
@@ -107,5 +127,5 @@
     Object.assign(old[0].dataset, { file: to, key: noteId + '/' + to + '/0' });
   }
   function init(o) { T = o.T; api = o.api; }
-  window.PdfView = { init, park, place, keep, loaded, current, rename };
+  window.PdfView = { init, park, place, keep, loaded, current, rename, setSize, frameSize };
 })();

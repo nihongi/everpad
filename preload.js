@@ -23,7 +23,7 @@ contextBridge.exposeInMainWorld('memoApi', {
   importImages: (token, noteId, only) => ipcRenderer.invoke('import:images', token, noteId, only),   // インポートした Markdown の画像を、できたメモの添付にする
   attachOpen: (noteId, fileId) => ipcRenderer.invoke('attach:open', noteId, fileId),
   attachExists: (noteId, fileId) => ipcRenderer.invoke('attach:exists', noteId, fileId),
-  attachMenu: (noteId, fileId, name, image, x, y, canTrash, pdf) => ipcRenderer.invoke('attach:menu', noteId, fileId, name, image, x, y, canTrash, pdf),
+  attachMenu: (noteId, fileId, name, image, x, y, canTrash, pdf, sized) => ipcRenderer.invoke('attach:menu', noteId, fileId, name, image, x, y, canTrash, pdf, sized),
   attachTrash: (noteId, fileId, name, refs) => ipcRenderer.invoke('attach:trash', noteId, fileId, name, refs),
   // 古い履歴の削除(確認・アーカイブへの書き出し・書き換え・使われなくなった添付をごみ箱へ、まで main.js が行う)
   pruneHistory: (id, k, n, title) => ipcRenderer.invoke('history:prune', id, k, n, title),

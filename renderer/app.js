@@ -2338,6 +2338,8 @@
       // 履歴の再生では版ごとに作り直す)。添付の名前は中身のハッシュなので、同じ名前なら同じ画像。
       // メモに書いた HTML の <img width> は、その大きさのまま(上書きしない)
       // 縦横の比(--ar)も付ける: 幅を付けたまま高さの上限(max-height)で縮むと横に伸びるので、CSS で幅の上限を「高さの上限 × 縦横の比」までにする
+      // 幅を書いてあれば、高さの上限では縮めない(styles.css の .sized)
+      if (img.hasAttribute('width')) img.classList.add('sized');
       const sz = attSizes.get(img.dataset.att);
       if (sz) img.style.setProperty('--ar', String(sz.w / sz.h));
       if (sz && !img.hasAttribute('width') && !img.hasAttribute('height')) { img.width = sz.w; img.height = sz.h; }
@@ -2531,14 +2533,17 @@
     // 「ごみ箱に入れる…」は、編集画面の添付の一覧とプレビューだけ(履歴の表示は過去の版なので出さない)
     // PDF は、プレビューでは「ここに表示」「リンクに戻す」も選べる(スライドでは、いつもリンクなので出さない)
     const pdf = isPdfName(t.dataset.att) && t.closest('#preview') && !t.closest('.slide') && peAllowed() ? t : null;
-    attachMenu(t.dataset.att, name, isImageName(t.dataset.att), e.clientX, e.clientY, !t.closest('#hvBody'), pdf);
+    // 大きさを決めてある画像・PDF は、自動の大きさに戻せる
+    const sized = t.closest('#preview') && !t.closest('.slide') && peAllowed() && (t.matches('img.att-img.sized') || (t.matches('a.att-pdf') && (t.dataset.w || t.dataset.h))) ? t : null;
+    attachMenu(t.dataset.att, name, isImageName(t.dataset.att), e.clientX, e.clientY, !t.closest('#hvBody'), pdf, sized);
   });
-  async function attachMenu(fileId, name, image, x, y, canTrash, pdf) {
+  async function attachMenu(fileId, name, image, x, y, canTrash, pdf, sized) {
     let r = null;
-    try { r = await api.attachMenu(S.active, fileId, name, image, x, y, !!canTrash && !isRO(cur()), pdf ? (pdf.classList.contains('att-pdf') ? 'embed' : 'link') : ''); } catch (err) { r = null; }
+    try { r = await api.attachMenu(S.active, fileId, name, image, x, y, !!canTrash && !isRO(cur()), pdf ? (pdf.classList.contains('att-pdf') ? 'embed' : 'link') : '', !!sized); } catch (err) { r = null; }
     const st = r && r.status;
     if (st === 'trash') trashAttachment(fileId, name);
     else if (st === 'embed' || st === 'unembed') pdfEmbed(pdf, st === 'embed');
+    else if (st === 'unsize') attResize(sized, null);
     else if (st === 'missing') toast(T('fileMissing'));
     else if (st === 'copied') toast(T('imageCopied'));
     else if (st === 'copyFailed') toast(T('imageCopyFailed'));
@@ -2559,6 +2564,29 @@
     const top = el ? el.getBoundingClientRect().top : null;
     if (peSetText(text)) { peRecord(before, cur().text); peRerender(el ? from : null, top); }
   }
+  /* プレビューの画像か PDF(リンクか枠)の大きさを size({ w, h }。null なら自動)にする。本文を1回書き換える(「元に戻す」で戻せる)。書き換えたら true */
+  function attResize(el, size) {
+    if (!el || !el.isConnected || !peAllowed()) return false;
+    const pv = $('preview'), node = el.classList.contains('pdf-box') ? el.previousElementSibling : el;
+    if (!node || !node.dataset.att) return false;
+    if (!size && !(node.classList.contains('sized') || node.dataset.w || node.dataset.h)) return false;
+    const before = cur().text, block = node.closest('[data-line]'), id = node.dataset.att;
+    const all = [...pv.querySelectorAll(node.tagName === 'IMG' ? 'img.att-img' : 'a.att-pdf')].filter(x => x.dataset.att === id);
+    let text = null;
+    if (block) {
+      const same = all.filter(x => x.closest('[data-line]') === block);
+      text = setAttachSize(before, id, size, +block.dataset.line, +block.dataset.end, same.indexOf(node), same.length);
+    }
+    // 行の範囲では決まらないとき(HTML のかたまりの途中など)は、メモ全体で数える。脚注は本文と順番が違うので、1つだけのときに限る
+    if (text == null && (all.length === 1 || !all.some(x => x.closest('.footnotes')))) text = setAttachSize(before, id, size, 0, null, all.indexOf(node), all.length);
+    if (text == null) { toast(T('attSizeFailed')); return false; }
+    const top = block ? block.getBoundingClientRect().top : null;
+    if (!peSetText(text)) return false;
+    peRecord(before, cur().text);
+    peRerender(block ? +block.dataset.line : null, top);
+    return true;
+  }
+  AttSize.init({ T: T, view: $('preview'), allowed: () => peAllowed() && !pe.box, commit: attResize });
   /* PDF ビューアのペンで書き込んで「メモの PDF を置き換える」を選んだとき: 書き込みの入った PDF は、もう新しい添付 r.to になっている。
      本文のリンクを付け替える(1回の編集なので、「元に戻す」で前の PDF に戻せる) */
   api.onPdfReplaced(r => {
@@ -4583,6 +4611,7 @@
         if (doc) { img.dataset.w = img.naturalWidth; img.dataset.h = img.naturalHeight; img.removeAttribute('src'); return; }
         // 縦横の比(--ar): HTML に幅(<img width>)を書いた縦に長い画像が、高さの上限で横に伸びないように(styles.css の .md img.att-img)
         img.style.setProperty('--ar', String(img.naturalWidth / img.naturalHeight));
+        if (img.hasAttribute('width')) img.classList.add('sized');
         img.src = 'cid:' + img.dataset.att + '@everpad';
         img.removeAttribute('data-att');
       });
